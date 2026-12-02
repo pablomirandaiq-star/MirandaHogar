@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: [main, prueba]
   pull_request:
+    branches: [main, prueba]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -10,7 +12,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint y typecheck
+    name: Lint, tests y typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,6 +29,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Tests
+        run: npm test
 
       - name: Typecheck
         run: npm run typecheck
