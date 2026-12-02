@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:types": "supabase gen types typescript --schema public > src/types/database.ts"
   },
   "dependencies": {

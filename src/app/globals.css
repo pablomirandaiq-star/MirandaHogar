@@ -2,25 +2,48 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --celeste: #0ea5e9;
+  --celeste-claro: #e0f2fe;
+  --violeta: #7c3aed;
+  --gradiente-inicio: #38bdf8;
+  --gradiente-fin: #8b5cf6;
+  --danger: #e11d48;
+  --success: #059669;
+  --card: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-celeste: var(--celeste);
+  --color-celeste-claro: var(--celeste-claro);
+  --color-violeta: var(--violeta);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-card: var(--card);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+.bg-brand-gradient {
+  background-image: linear-gradient(
+    135deg,
+    var(--gradiente-inicio),
+    var(--gradiente-fin)
+  );
+}
+
+.text-balance {
+  text-wrap: balance;
 }
