@@ -1,0 +1,189 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { ApproveBudgetButton } from "@/components/budgets/approve-budget-modal";
+import { AppointmentStatusBadge, BudgetStatusBadge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { requireUser } from "@/lib/auth/session";
+import {
+  formatBudgetNumber,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+} from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+
+export default async function PresupuestoDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requireUser();
+  const { id } = await params;
+  const supabase = await createClient();
+
+  const { data: budget } = await supabase
+    .from("budgets")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!budget) notFound();
+
+  const [{ data: items }, { data: appointment }] = await Promise.all([
+    supabase
+      .from("budget_items")
+      .select("*")
+      .eq("budget_id", id)
+      .order("position"),
+    supabase
+      .from("appointments")
+      .select("*")
+      .eq("budget_id", id)
+      .maybeSingle(),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-celeste">
+            {formatBudgetNumber(budget.number)}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            {budget.title}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <BudgetStatusBadge status={budget.status} />
+            <span className="text-sm text-muted">
+              Creado {formatDate(budget.created_at)}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {budget.status !== "aprobado" ? (
+            <>
+              <Link
+                href={`/presupuestos/${budget.id}/editar`}
+                className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-celeste-claro"
+              >
+                Editar
+              </Link>
+              <ApproveBudgetButton budgetId={budget.id} />
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Cliente</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div>
+              <dt className="text-muted">Nombre</dt>
+              <dd>{budget.client_name}</dd>
+            </div>
+            {budget.client_phone ? (
+              <div>
+                <dt className="text-muted">Teléfono</dt>
+                <dd>{budget.client_phone}</dd>
+              </div>
+            ) : null}
+            {budget.client_email ? (
+              <div>
+                <dt className="text-muted">Email</dt>
+                <dd>{budget.client_email}</dd>
+              </div>
+            ) : null}
+            {budget.client_address ? (
+              <div>
+                <dt className="text-muted">Dirección</dt>
+                <dd>{budget.client_address}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </Card>
+
+        <Card>
+          <h2 className="font-semibold">Totales</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted">Descuento</dt>
+              <dd>{formatMoney(budget.discount)}</dd>
+            </div>
+            <div className="flex justify-between text-base font-semibold">
+              <dt>Total</dt>
+              <dd>{formatMoney(budget.total)}</dd>
+            </div>
+            {budget.approved_at ? (
+              <div>
+                <dt className="text-muted">Aprobado</dt>
+                <dd>{formatDateTime(budget.approved_at)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </Card>
+      </div>
+
+      <Card>
+        <h2 className="font-semibold">Ítems</h2>
+        <div className="mt-3 divide-y divide-border">
+          {(items ?? []).map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-medium">{item.description}</p>
+                <p className="text-muted">
+                  {item.quantity} × {formatMoney(item.unit_price)}
+                </p>
+              </div>
+              <p className="font-medium">{formatMoney(item.subtotal)}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {appointment ? (
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Cita asociada</h2>
+              <p className="mt-1 text-sm text-muted">{appointment.title}</p>
+            </div>
+            <AppointmentStatusBadge status={appointment.status} />
+          </div>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div>
+              <dt className="text-muted">Inicio</dt>
+              <dd>{formatDateTime(appointment.starts_at)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Fin</dt>
+              <dd>{formatDateTime(appointment.ends_at)}</dd>
+            </div>
+            {appointment.address ? (
+              <div>
+                <dt className="text-muted">Dirección</dt>
+                <dd>{appointment.address}</dd>
+              </div>
+            ) : null}
+            {appointment.notes ? (
+              <div>
+                <dt className="text-muted">Notas</dt>
+                <dd>{appointment.notes}</dd>
+              </div>
+            ) : null}
+          </dl>
+          <Link
+            href="/calendario"
+            className="mt-4 inline-flex text-sm font-medium text-celeste"
+          >
+            Ver en calendario
+          </Link>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
