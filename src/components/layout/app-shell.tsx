@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 
+import { BrandLogo } from "@/components/brand/logo";
 import { AppNav } from "@/components/layout/app-nav";
 import { logoutAction } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
@@ -22,14 +23,9 @@ export function AppShell({
           <Link
             href={isAdmin ? "/admin/dashboard" : "/dashboard"}
             className="shrink-0"
+            aria-label="Miranda Hogar"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/logo.svg"
-              alt="Miranda Hogar"
-              width={150}
-              height={38}
-            />
+            <BrandLogo variant="mark" height={36} priority />
           </Link>
           <div className="flex min-w-0 items-center gap-3">
             <div className="hidden min-w-0 text-right sm:block">

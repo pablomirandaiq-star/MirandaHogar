@@ -14,7 +14,7 @@ Interfaz en **español (es-AR)**, moneda **ARS**, zona horaria **America/Argenti
 - `src/lib/actions`: Server Actions con validación Zod.
 - `src/lib/periods.ts`: rangos de fechas centralizados (con tests Vitest).
 - `supabase/migrations`: esquema, RLS, RPC `approve_budget` y métricas.
-- `public/brand/`: logo y assets de marca (placeholder hasta que cargues los definitivos).
+- `public/brand/`: logo oficial de Miranda Hogar (`BrandLogo` en header y login).
 
 ### Roles
 

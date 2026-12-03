@@ -19,6 +19,10 @@ export const metadata: Metadata = {
     template: "%s · Miranda Hogar",
   },
   description: "Presupuestos y agenda de ventas — Miranda Hogar",
+  icons: {
+    icon: [{ url: "/brand/icon.svg", type: "image/svg+xml" }, { url: "/brand/icon.png" }],
+    apple: "/brand/icon.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
