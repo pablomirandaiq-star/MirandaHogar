@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 
+import { AppointmentPhone } from "@/components/appointments/appointment-phone";
 import { updateAppointmentAction } from "@/lib/actions/appointments";
 import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import {
   zonedDateKey,
   zonedWallTimeToUtcIso,
 } from "@/lib/periods";
-import type { Appointment } from "@/types/database";
+import type { AppointmentWithClientPhone } from "@/types/database";
 
 type ViewMode = "mes" | "semana" | "dia";
 
@@ -46,11 +47,13 @@ function monthMatrix(monthKey: string): string[][] {
 export function CalendarView({
   appointments,
 }: {
-  appointments: Appointment[];
+  appointments: AppointmentWithClientPhone[];
 }) {
   const [mode, setMode] = useState<ViewMode>("mes");
   const [anchor, setAnchor] = useState(zonedDateKey(new Date(), APP_TIME_ZONE));
-  const [selected, setSelected] = useState<Appointment | null>(null);
+  const [selected, setSelected] = useState<AppointmentWithClientPhone | null>(
+    null,
+  );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +61,7 @@ export function CalendarView({
   const weekStart = startOfWeek(anchor);
 
   const byDay = useMemo(() => {
-    const map = new Map<string, Appointment[]>();
+    const map = new Map<string, AppointmentWithClientPhone[]>();
     for (const appointment of appointments) {
       const key = zonedDateKey(new Date(appointment.starts_at), APP_TIME_ZONE);
       const list = map.get(key) ?? [];
@@ -107,7 +110,7 @@ export function CalendarView({
         id: selected.id,
         starts_at: startsAt,
         ends_at: endsAt,
-        status: status as Appointment["status"],
+        status: status as AppointmentWithClientPhone["status"],
         notes,
       });
 
@@ -256,6 +259,13 @@ export function CalendarView({
             <p className="text-sm text-muted">
               {selected.address || "Sin dirección"}
             </p>
+            <div>
+              <p className="text-xs text-muted">Teléfono</p>
+              <AppointmentPhone
+                phone={selected.client_phone}
+                budgetId={selected.budget_id}
+              />
+            </div>
             <Link
               href={`/presupuestos/${selected.budget_id}`}
               className="text-sm font-medium text-celeste"

@@ -1,0 +1,139 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+
+import { ClientPhone } from "@/components/ui/client-phone";
+import { BudgetStatusBadge } from "@/components/ui/badge";
+import { matchesBudgetSearch } from "@/lib/budget-message";
+import { formatBudgetNumber, formatDate, formatMoney } from "@/lib/format";
+import type { Budget, BudgetStatus } from "@/types/database";
+
+export function BudgetListClient({
+  budgets,
+  initialQuery,
+  initialStatus,
+}: {
+  budgets: Budget[];
+  initialQuery: string;
+  initialStatus: string;
+}) {
+  const filtered = useMemo(() => {
+    return budgets.filter((budget) =>
+      matchesBudgetSearch(budget, initialQuery),
+    );
+  }, [budgets, initialQuery]);
+
+  return (
+    <div className="space-y-3">
+      <form className="flex flex-col gap-2 sm:flex-row">
+        <input
+          name="q"
+          defaultValue={initialQuery}
+          placeholder="Buscar por cliente, teléfono, título o número"
+          className="w-full rounded-xl border border-border px-3 py-2.5 text-sm"
+        />
+        <select
+          name="estado"
+          defaultValue={initialStatus}
+          className="rounded-xl border border-border px-3 py-2.5 text-sm"
+        >
+          <option value="">Todos los estados</option>
+          <option value="borrador">Borrador</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="aprobado">Aprobado</option>
+          <option value="rechazado">Rechazado</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+        <button
+          type="submit"
+          className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-celeste-claro"
+        >
+          Filtrar
+        </button>
+      </form>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-celeste-claro/40 px-6 py-10 text-center text-sm text-muted">
+          No hay presupuestos que coincidan con la búsqueda.
+        </div>
+      ) : (
+        <>
+          <div className="hidden overflow-hidden rounded-2xl border border-border md:block">
+            <table className="min-w-full divide-y divide-border text-sm">
+              <thead className="bg-celeste-claro/60">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium">Número</th>
+                  <th className="px-4 py-3 text-left font-medium">Cliente</th>
+                  <th className="px-4 py-3 text-left font-medium">Teléfono</th>
+                  <th className="px-4 py-3 text-left font-medium">Título</th>
+                  <th className="px-4 py-3 text-left font-medium">Estado</th>
+                  <th className="px-4 py-3 text-left font-medium">Total</th>
+                  <th className="px-4 py-3 text-left font-medium">Creado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border bg-white">
+                {filtered.map((budget) => (
+                  <tr key={budget.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/presupuestos/${budget.id}`}
+                        className="font-medium text-celeste"
+                      >
+                        {formatBudgetNumber(budget.number)}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">{budget.client_name}</td>
+                    <td className="px-4 py-3">
+                      <ClientPhone phone={budget.client_phone} compact />
+                    </td>
+                    <td className="px-4 py-3">{budget.title}</td>
+                    <td className="px-4 py-3">
+                      <BudgetStatusBadge
+                        status={budget.status as BudgetStatus}
+                      />
+                    </td>
+                    <td className="px-4 py-3">{formatMoney(budget.total)}</td>
+                    <td className="px-4 py-3">
+                      {formatDate(budget.created_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="grid gap-3 md:hidden">
+            {filtered.map((budget) => (
+              <Link
+                key={budget.id}
+                href={`/presupuestos/${budget.id}`}
+                className="rounded-2xl border border-border bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-celeste">
+                      {formatBudgetNumber(budget.number)}
+                    </p>
+                    <p className="mt-1 font-medium">{budget.client_name}</p>
+                    <div className="mt-1">
+                      <ClientPhone phone={budget.client_phone} compact />
+                    </div>
+                    <p className="mt-1 text-sm text-muted">{budget.title}</p>
+                  </div>
+                  <BudgetStatusBadge status={budget.status as BudgetStatus} />
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                  <span>{formatMoney(budget.total)}</span>
+                  <span className="text-muted">
+                    {formatDate(budget.created_at)}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

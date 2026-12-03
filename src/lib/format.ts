@@ -36,6 +36,18 @@ export function formatDate(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** dd/mm HH:mm (es-AR / Buenos Aires), para “compartido el …”. */
+export function formatDayMonthTime(iso: string): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    timeZone: APP_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+}
+
 export function formatPercent(value: number): string {
   return `${new Intl.NumberFormat("es-AR", {
     maximumFractionDigits: 1,

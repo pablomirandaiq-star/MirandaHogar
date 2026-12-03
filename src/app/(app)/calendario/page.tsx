@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { PeriodFilter } from "@/components/filters/period-filter";
 import { Skeleton } from "@/components/ui/skeleton";
+import { withClientPhone } from "@/lib/appointments/phone";
 import { requireUser } from "@/lib/auth/session";
 import { periodTarget, resolvePeriod } from "@/lib/periods";
 import { createClient } from "@/lib/supabase/server";
@@ -24,10 +25,15 @@ export default async function CalendarioPage({
   const supabase = await createClient();
   let request = supabase
     .from("appointments")
-    .select("*")
+    .select("*, budgets(client_phone)")
     .order("starts_at", { ascending: true });
 
-  if (periodTarget(period.preset) === "appointments" || params.periodo === "rango" || params.periodo === "mes" || params.periodo === "hoy") {
+  if (
+    periodTarget(period.preset) === "appointments" ||
+    params.periodo === "rango" ||
+    params.periodo === "mes" ||
+    params.periodo === "hoy"
+  ) {
     request = request.gte("starts_at", period.from).lt("starts_at", period.to);
   }
 
@@ -45,8 +51,12 @@ export default async function CalendarioPage({
           .select("id, full_name")
           .eq("role", "vendedor")
           .order("full_name")
-      : Promise.resolve({ data: [] as Array<{ id: string; full_name: string }> }),
+      : Promise.resolve({
+          data: [] as Array<{ id: string; full_name: string }>,
+        }),
   ]);
+
+  const withPhone = (appointments ?? []).map((row) => withClientPhone(row));
 
   return (
     <div className="space-y-6">
@@ -69,7 +79,7 @@ export default async function CalendarioPage({
           {error.message}
         </div>
       ) : (
-        <CalendarView appointments={appointments ?? []} />
+        <CalendarView appointments={withPhone} />
       )}
     </div>
   );

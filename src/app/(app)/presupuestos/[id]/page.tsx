@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ApproveBudgetButton } from "@/components/budgets/approve-budget-modal";
-import { AppointmentStatusBadge, BudgetStatusBadge } from "@/components/ui/badge";
+import { ClientPhone } from "@/components/ui/client-phone";
+import {
+  AppointmentStatusBadge,
+  BudgetStatusBadge,
+} from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import {
@@ -83,12 +87,12 @@ export default async function PresupuestoDetailPage({
               <dt className="text-muted">Nombre</dt>
               <dd>{budget.client_name}</dd>
             </div>
-            {budget.client_phone ? (
-              <div>
-                <dt className="text-muted">Teléfono</dt>
-                <dd>{budget.client_phone}</dd>
-              </div>
-            ) : null}
+            <div>
+              <dt className="text-muted">Teléfono</dt>
+              <dd className="mt-1">
+                <ClientPhone phone={budget.client_phone} />
+              </dd>
+            </div>
             {budget.client_email ? (
               <div>
                 <dt className="text-muted">Email</dt>

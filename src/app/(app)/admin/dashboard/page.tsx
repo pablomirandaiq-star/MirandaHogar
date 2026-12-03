@@ -1,10 +1,14 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { AppointmentPhone } from "@/components/appointments/appointment-phone";
 import { PeriodFilter } from "@/components/filters/period-filter";
+import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/skeleton";
+import { withClientPhone } from "@/lib/appointments/phone";
 import { requireUser } from "@/lib/auth/session";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { sumApprovedBudgetMargin } from "@/lib/products/margin";
 import { createClient } from "@/lib/supabase/server";
@@ -62,11 +66,26 @@ async function AdminDashboardContent({
   });
   const supabase = await createClient();
 
-  const { data: metrics, error } = await supabase.rpc("budget_metrics", {
-    p_from: period.from,
-    p_to: period.to,
-    p_seller_id: params.vendedor || null,
-  });
+  const [{ data: metrics, error }, appointmentsResult] = await Promise.all([
+    supabase.rpc("budget_metrics", {
+      p_from: period.from,
+      p_to: period.to,
+      p_seller_id: params.vendedor || null,
+    }),
+    (() => {
+      let query = supabase
+        .from("appointments")
+        .select("*, budgets(client_phone)")
+        .eq("status", "agendada")
+        .gte("starts_at", new Date().toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(5);
+      if (params.vendedor) {
+        query = query.eq("seller_id", params.vendedor);
+      }
+      return query;
+    })(),
+  ]);
 
   if (error) {
     return (
@@ -75,6 +94,10 @@ async function AdminDashboardContent({
       </div>
     );
   }
+
+  const upcoming = (appointmentsResult.data ?? []).map((row) =>
+    withClientPhone(row),
+  );
 
   let approvedQuery = supabase
     .from("budgets")
@@ -250,6 +273,46 @@ async function AdminDashboardContent({
           </div>
         </>
       )}
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Próximas citas</h2>
+          <Link href="/calendario" className="text-sm font-medium text-celeste">
+            Ver calendario
+          </Link>
+        </div>
+        {upcoming.length === 0 ? (
+          <EmptyState
+            title="No hay citas próximas"
+            description="Las citas agendadas aparecen acá."
+          />
+        ) : (
+          <div className="grid gap-3">
+            {upcoming.map((appointment) => (
+              <div
+                key={appointment.id}
+                className="flex flex-col gap-2 rounded-2xl border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="font-medium">{appointment.title}</p>
+                  <p className="text-sm text-muted">{appointment.client_name}</p>
+                  <div className="mt-1">
+                    <AppointmentPhone
+                      phone={appointment.client_phone}
+                      budgetId={appointment.budget_id}
+                      compact
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
+                    {formatDateTime(appointment.starts_at)}
+                  </p>
+                </div>
+                <AppointmentStatusBadge status={appointment.status} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

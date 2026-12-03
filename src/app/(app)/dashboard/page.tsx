@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AppointmentPhone } from "@/components/appointments/appointment-phone";
 import { PeriodFilter } from "@/components/filters/period-filter";
 import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/session";
+import { withClientPhone } from "@/lib/appointments/phone";
 import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { createClient } from "@/lib/supabase/server";
@@ -58,7 +60,7 @@ async function DashboardContent({
     }),
     supabase
       .from("appointments")
-      .select("*")
+      .select("*, budgets(client_phone)")
       .eq("seller_id", session.id)
       .eq("status", "agendada")
       .gte("starts_at", new Date().toISOString())
@@ -67,6 +69,7 @@ async function DashboardContent({
   ]);
 
   const mine = metrics?.[0];
+  const upcoming = (appointments ?? []).map((row) => withClientPhone(row));
 
   return (
     <div className="space-y-6">
@@ -114,14 +117,14 @@ async function DashboardContent({
             Ver calendario
           </Link>
         </div>
-        {!appointments || appointments.length === 0 ? (
+        {upcoming.length === 0 ? (
           <EmptyState
             title="No tenés citas próximas"
             description="Cuando apruebes un presupuesto, la cita aparece acá."
           />
         ) : (
           <div className="grid gap-3">
-            {appointments.map((appointment) => (
+            {upcoming.map((appointment) => (
               <div
                 key={appointment.id}
                 className="flex flex-col gap-2 rounded-2xl border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -129,7 +132,14 @@ async function DashboardContent({
                 <div>
                   <p className="font-medium">{appointment.title}</p>
                   <p className="text-sm text-muted">{appointment.client_name}</p>
-                  <p className="text-xs text-muted">
+                  <div className="mt-1">
+                    <AppointmentPhone
+                      phone={appointment.client_phone}
+                      budgetId={appointment.budget_id}
+                      compact
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
                     {formatDateTime(appointment.starts_at)}
                   </p>
                 </div>

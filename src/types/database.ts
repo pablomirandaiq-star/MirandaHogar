@@ -14,6 +14,7 @@ export type BudgetStatus =
   | "rechazado"
   | "cancelado";
 export type AppointmentStatus = "agendada" | "completada" | "cancelada";
+export type ShareChannel = "whatsapp" | "whatsapp_business" | "otro";
 
 export type Database = {
   public: {
@@ -259,6 +260,48 @@ export type Database = {
           },
         ];
       };
+      budget_shares: {
+        Row: {
+          id: string;
+          budget_id: string;
+          shared_by: string;
+          channel: ShareChannel;
+          phone: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          budget_id: string;
+          shared_by: string;
+          channel: ShareChannel;
+          phone?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          budget_id?: string;
+          shared_by?: string;
+          channel?: ShareChannel;
+          phone?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "budget_shares_budget_id_fkey";
+            columns: ["budget_id"];
+            isOneToOne: false;
+            referencedRelation: "budgets";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "budget_shares_shared_by_fkey";
+            columns: ["shared_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointments: {
         Row: {
           id: string;
@@ -371,6 +414,7 @@ export type Database = {
       user_role: UserRole;
       budget_status: BudgetStatus;
       appointment_status: AppointmentStatus;
+      share_channel: ShareChannel;
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -386,8 +430,13 @@ export type BudgetItemCost =
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type ProductCost = Database["public"]["Tables"]["product_costs"]["Row"];
 export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
+export type BudgetShare = Database["public"]["Tables"]["budget_shares"]["Row"];
 export type BudgetMetric = Database["public"]["Functions"]["budget_metrics"]["Returns"][number];
 
 export type ProductCatalogItem = Product & {
   cost_price?: number | null;
+};
+
+export type AppointmentWithClientPhone = Appointment & {
+  client_phone: string | null;
 };
