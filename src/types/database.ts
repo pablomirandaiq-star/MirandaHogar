@@ -116,10 +116,76 @@ export type Database = {
           },
         ];
       };
+      products: {
+        Row: {
+          id: string;
+          name: string;
+          sku: string | null;
+          description: string | null;
+          unit: string;
+          sale_price: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          sku?: string | null;
+          description?: string | null;
+          unit?: string;
+          sale_price: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          sku?: string | null;
+          description?: string | null;
+          unit?: string;
+          sale_price?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      product_costs: {
+        Row: {
+          product_id: string;
+          cost_price: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          product_id: string;
+          cost_price: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          product_id?: string;
+          cost_price?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_costs_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: true;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       budget_items: {
         Row: {
           id: string;
           budget_id: string;
+          product_id: string | null;
           description: string;
           quantity: number;
           unit_price: number;
@@ -131,6 +197,7 @@ export type Database = {
         Insert: {
           id?: string;
           budget_id: string;
+          product_id?: string | null;
           description: string;
           quantity: number;
           unit_price: number;
@@ -141,6 +208,7 @@ export type Database = {
         Update: {
           id?: string;
           budget_id?: string;
+          product_id?: string | null;
           description?: string;
           quantity?: number;
           unit_price?: number;
@@ -154,6 +222,39 @@ export type Database = {
             columns: ["budget_id"];
             isOneToOne: false;
             referencedRelation: "budgets";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "budget_items_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      budget_item_costs: {
+        Row: {
+          item_id: string;
+          unit_cost: number;
+          created_at: string;
+        };
+        Insert: {
+          item_id: string;
+          unit_cost: number;
+          created_at?: string;
+        };
+        Update: {
+          item_id?: string;
+          unit_cost?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "budget_item_costs_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: true;
+            referencedRelation: "budget_items";
             referencedColumns: ["id"];
           },
         ];
@@ -280,5 +381,13 @@ export type Database = {
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetItem = Database["public"]["Tables"]["budget_items"]["Row"];
+export type BudgetItemCost =
+  Database["public"]["Tables"]["budget_item_costs"]["Row"];
+export type Product = Database["public"]["Tables"]["products"]["Row"];
+export type ProductCost = Database["public"]["Tables"]["product_costs"]["Row"];
 export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
 export type BudgetMetric = Database["public"]["Functions"]["budget_metrics"]["Returns"][number];
+
+export type ProductCatalogItem = Product & {
+  cost_price?: number | null;
+};

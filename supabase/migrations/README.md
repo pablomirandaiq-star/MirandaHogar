@@ -26,6 +26,13 @@ npx supabase db push
 
 O pegá el SQL en el SQL Editor del dashboard.
 
+Migraciones actuales:
+
+1. `20261202235318_initial_schema.sql` — esquema base
+2. `20261203010000_products.sql` — productos, costos y vínculo con presupuestos
+
+No edites migraciones ya aplicadas: creá una nueva con timestamp posterior.
+
 ## Tipos
 
 ```bash
