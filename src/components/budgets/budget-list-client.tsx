@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Share2 } from "lucide-react";
 
+import { ShareBudgetDialog } from "@/components/budgets/share-budget-modal";
 import { ClientPhone } from "@/components/ui/client-phone";
 import { BudgetStatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { matchesBudgetSearch } from "@/lib/budget-message";
 import { formatBudgetNumber, formatDate, formatMoney } from "@/lib/format";
 import type { Budget, BudgetStatus } from "@/types/database";
@@ -18,6 +21,8 @@ export function BudgetListClient({
   initialQuery: string;
   initialStatus: string;
 }) {
+  const [shareBudgetId, setShareBudgetId] = useState<string | null>(null);
+
   const filtered = useMemo(() => {
     return budgets.filter((budget) =>
       matchesBudgetSearch(budget, initialQuery),
@@ -70,6 +75,7 @@ export function BudgetListClient({
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
                   <th className="px-4 py-3 text-left font-medium">Total</th>
                   <th className="px-4 py-3 text-left font-medium">Creado</th>
+                  <th className="px-4 py-3 text-left font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-white">
@@ -85,7 +91,11 @@ export function BudgetListClient({
                     </td>
                     <td className="px-4 py-3">{budget.client_name}</td>
                     <td className="px-4 py-3">
-                      <ClientPhone phone={budget.client_phone} compact />
+                      <ClientPhone
+                        phone={budget.client_phone}
+                        onShare={() => setShareBudgetId(budget.id)}
+                        compact
+                      />
                     </td>
                     <td className="px-4 py-3">{budget.title}</td>
                     <td className="px-4 py-3">
@@ -97,6 +107,17 @@ export function BudgetListClient({
                     <td className="px-4 py-3">
                       {formatDate(budget.created_at)}
                     </td>
+                    <td className="px-4 py-3">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setShareBudgetId(budget.id)}
+                      >
+                        <Share2 className="h-4 w-4" />
+                        Compartir
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -105,19 +126,25 @@ export function BudgetListClient({
 
           <div className="grid gap-3 md:hidden">
             {filtered.map((budget) => (
-              <Link
+              <div
                 key={budget.id}
-                href={`/presupuestos/${budget.id}`}
                 className="rounded-2xl border border-border bg-white p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-celeste">
+                    <Link
+                      href={`/presupuestos/${budget.id}`}
+                      className="text-sm font-semibold text-celeste"
+                    >
                       {formatBudgetNumber(budget.number)}
-                    </p>
+                    </Link>
                     <p className="mt-1 font-medium">{budget.client_name}</p>
                     <div className="mt-1">
-                      <ClientPhone phone={budget.client_phone} compact />
+                      <ClientPhone
+                        phone={budget.client_phone}
+                        onShare={() => setShareBudgetId(budget.id)}
+                        compact
+                      />
                     </div>
                     <p className="mt-1 text-sm text-muted">{budget.title}</p>
                   </div>
@@ -129,11 +156,31 @@ export function BudgetListClient({
                     {formatDate(budget.created_at)}
                   </span>
                 </div>
-              </Link>
+                <div className="mt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => setShareBudgetId(budget.id)}
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Compartir
+                  </Button>
+                </div>
+              </div>
             ))}
           </div>
         </>
       )}
+
+      {shareBudgetId ? (
+        <ShareBudgetDialog
+          budgetId={shareBudgetId}
+          open
+          onClose={() => setShareBudgetId(null)}
+        />
+      ) : null}
     </div>
   );
 }

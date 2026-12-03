@@ -14,8 +14,17 @@ Interfaz en **español (es-AR)**, moneda **ARS**, zona horaria **America/Argenti
 - `src/lib/actions`: Server Actions con validación Zod.
 - `src/lib/periods.ts`: rangos de fechas centralizados (con tests Vitest).
 - `src/lib/products/margin.ts`: cálculo de margen (tests Vitest).
-- `supabase/migrations`: esquema, RLS, RPC `approve_budget` y métricas.
+- `src/lib/whatsapp.ts`: normalización de teléfonos AR, `tel:`, wa.me e intent de WhatsApp Business (tests Vitest).
+- `src/lib/budget-message.ts`: armado del mensaje de presupuesto para WhatsApp (tests Vitest).
+- `supabase/migrations`: esquema, RLS, RPC `approve_budget`, métricas y `budget_shares`.
 - `public/brand/`: logo oficial de Miranda Hogar (`BrandLogo` en header y login).
+
+### Teléfono del cliente y WhatsApp
+
+- En listados (`/presupuestos`), detalle, dashboards (próximas citas) y calendario se muestra el teléfono formateado (es-AR), con link `tel:` e ícono para compartir.
+- Cualquier presupuesto se puede compartir por WhatsApp / WhatsApp Business desde el listado, el detalle o tras aprobar.
+- El registro en `budget_shares` anota la **apertura** de WhatsApp, no la confirmación de envío.
+- **Pendiente (opcional):** PDF con logo/colores de marca + `navigator.share({ files })`, y enlace público solo con token largo/aleatorio/revocable. No se expone presupuesto sin autenticación.
 
 ### Roles
 
@@ -85,7 +94,8 @@ npx supabase db push
 
 Opción B — SQL Editor: pegá el contenido de cada migración pendiente.  
 Esquema inicial: `supabase/migrations/20261202235318_initial_schema.sql`.  
-Productos / costos: `supabase/migrations/20261203010000_products.sql`.
+Productos / costos: `supabase/migrations/20261203010000_products.sql`.  
+Compartidos WhatsApp: `supabase/migrations/20261203120000_budget_shares.sql`.
 
 Detalle del flujo en `supabase/migrations/README.md`.
 
@@ -97,6 +107,7 @@ Detalle del flujo en `supabase/migrations/README.md`.
 | `product_costs` | Solo admin (`is_admin()`) | Solo admin | Precio de compra en tabla aparte (RLS por fila) |
 | `budget_items.product_id` | Según RLS del presupuesto | Según RLS del presupuesto | Snapshot: `description` y `unit_price` se copian al elegir producto |
 | `budget_item_costs` | Solo admin | Trigger SECURITY DEFINER al insertar ítem con producto | Snapshot de costo para margen real; no se recalcula en edits de cantidad |
+| `budget_shares` | Vendedor: solo de sus presupuestos; admin: todos | Insert autenticado (vendedor de su presupuesto / admin) | Auditoría de compartidos WhatsApp; sin acceso anónimo |
 
 Los vendedores **no** deben hacer join a `product_costs` ni a `budget_item_costs`.
 

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ApproveBudgetButton } from "@/components/budgets/approve-budget-modal";
-import { ClientPhone } from "@/components/ui/client-phone";
+import { BudgetDetailPhone } from "@/components/budgets/budget-detail-phone";
+import { ShareBudgetButton } from "@/components/budgets/share-budget-modal";
 import {
   AppointmentStatusBadge,
   BudgetStatusBadge,
@@ -13,6 +14,7 @@ import {
   formatBudgetNumber,
   formatDate,
   formatDateTime,
+  formatDayMonthTime,
   formatMoney,
 } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -34,7 +36,7 @@ export default async function PresupuestoDetailPage({
 
   if (!budget) notFound();
 
-  const [{ data: items }, { data: appointment }] = await Promise.all([
+  const [itemsResult, appointmentResult, shareResult] = await Promise.all([
     supabase
       .from("budget_items")
       .select("*")
@@ -45,7 +47,19 @@ export default async function PresupuestoDetailPage({
       .select("*")
       .eq("budget_id", id)
       .maybeSingle(),
+    supabase
+      .from("budget_shares")
+      .select("created_at, channel")
+      .eq("budget_id", id)
+      .in("channel", ["whatsapp", "whatsapp_business"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+
+  const items = itemsResult.data;
+  const appointment = appointmentResult.data;
+  const lastShare = shareResult.error ? null : shareResult.data;
 
   return (
     <div className="space-y-6">
@@ -63,8 +77,15 @@ export default async function PresupuestoDetailPage({
               Creado {formatDate(budget.created_at)}
             </span>
           </div>
+          {lastShare ? (
+            <p className="mt-2 text-sm text-muted">
+              Compartido por WhatsApp el{" "}
+              {formatDayMonthTime(lastShare.created_at)}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          <ShareBudgetButton budgetId={budget.id} />
           {budget.status !== "aprobado" ? (
             <>
               <Link
@@ -90,7 +111,10 @@ export default async function PresupuestoDetailPage({
             <div>
               <dt className="text-muted">Teléfono</dt>
               <dd className="mt-1">
-                <ClientPhone phone={budget.client_phone} />
+                <BudgetDetailPhone
+                  phone={budget.client_phone}
+                  budgetId={budget.id}
+                />
               </dd>
             </div>
             {budget.client_email ? (
