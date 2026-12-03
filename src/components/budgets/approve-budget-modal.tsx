@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import {
   approveBudgetAction,
@@ -34,7 +34,6 @@ function ScheduleAppointmentBody({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [loaded, setLoaded] = useState(false);
-  const [loadStarted, setLoadStarted] = useState(false);
 
   const today = zonedDateKey(new Date(), APP_TIME_ZONE);
   const [date, setDate] = useState(today);
@@ -49,10 +48,12 @@ function ScheduleAppointmentBody({
 
   const isInterview = kind === "entrevista";
 
-  if (!loadStarted) {
-    setLoadStarted(true);
-    startTransition(async () => {
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
       const result = await getSchedulePrefillAction(budgetId);
+      if (cancelled) return;
       if (!result.ok) {
         setError(result.error);
         setLoaded(true);
@@ -64,8 +65,12 @@ function ScheduleAppointmentBody({
       setCrossStreets(result.data.cross_streets);
       setMapsUrl(result.data.maps_url);
       setLoaded(true);
-    });
-  }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [budgetId]);
 
   function submit() {
     setError(null);
