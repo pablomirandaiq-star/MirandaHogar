@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ok } from "@/lib/actions/result";
 import type { Budget } from "@/types/database";
 
 import { BudgetForm } from "./budget-form";
 
-const action = async () => ({ ok: true as const });
+const action = async () => ok();
 
 function markup(budget?: Partial<Budget>) {
   return renderToStaticMarkup(
