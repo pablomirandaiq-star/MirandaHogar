@@ -78,13 +78,13 @@ export function BudgetListClient({
         <input
           name="q"
           defaultValue={initialQuery}
-          placeholder="Buscar por cliente, teléfono, zona, título o número"
+          placeholder="Buscar por cliente, teléfono, localidad, título o número"
           className="w-full rounded-xl border border-border px-3 py-2.5 text-sm sm:min-w-[240px] sm:flex-1"
         />
         <input
           name="zona"
           defaultValue={initialZone}
-          placeholder="Filtrar por zona"
+          placeholder="Filtrar por localidad"
           className="w-full rounded-xl border border-border px-3 py-2.5 text-sm sm:w-48"
         />
         <select
@@ -121,7 +121,7 @@ export function BudgetListClient({
                   <th className="px-4 py-3 text-left font-medium">Número</th>
                   <th className="px-4 py-3 text-left font-medium">Cliente</th>
                   <th className="px-4 py-3 text-left font-medium">Teléfono</th>
-                  <th className="px-4 py-3 text-left font-medium">Zona</th>
+                  <th className="px-4 py-3 text-left font-medium">Localidad</th>
                   <th className="px-4 py-3 text-left font-medium">Título</th>
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
                   <th className="px-4 py-3 text-left font-medium">Total</th>

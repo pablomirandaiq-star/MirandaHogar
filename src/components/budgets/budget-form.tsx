@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import {
   parseClientSurvey,
-  type VirginLandConnection,
+  type EffluentScope,
+  type HousingConnection,
 } from "@/lib/budgets/survey-schema";
 import { formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/whatsapp";
@@ -38,6 +39,16 @@ type BudgetFormProps = {
   submitLabel: string;
 };
 
+const effluentOptions: { value: EffluentScope; label: string }[] = [
+  { value: "solo_inodoros", label: "Solo inodoros" },
+  { value: "todos_los_efluentes", label: "Todos los efluentes" },
+];
+
+const connectionOptions: { value: HousingConnection; label: string }[] = [
+  { value: "con_conexion", label: "Con conexión" },
+  { value: "sin_conexion", label: "Sin conexión" },
+];
+
 function blankItem(): DraftItem {
   return {
     key: crypto.randomUUID(),
@@ -46,6 +57,48 @@ function blankItem(): DraftItem {
     quantity: "1",
     unit_price: "0",
   };
+}
+
+function choiceClass(selected: boolean) {
+  return `rounded-xl border px-3 py-2 text-sm font-medium ${
+    selected
+      ? "border-transparent bg-brand-gradient text-white"
+      : "border-border bg-white"
+  }`;
+}
+
+function YesNoField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean | null;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium text-foreground">{label}</legend>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={choiceClass(value === true)}
+          aria-pressed={value === true}
+          onClick={() => onChange(true)}
+        >
+          Sí
+        </button>
+        <button
+          type="button"
+          className={choiceClass(value === false)}
+          aria-pressed={value === false}
+          onClick={() => onChange(false)}
+        >
+          No
+        </button>
+      </div>
+    </fieldset>
+  );
 }
 
 export function BudgetForm({
@@ -67,11 +120,17 @@ export function BudgetForm({
       : [blankItem()],
   );
   const [discount, setDiscount] = useState(String(initialBudget?.discount ?? 0));
-  const [status, setStatus] = useState<Exclude<BudgetStatus, "aprobado">>(
+  const [additionalCost, setAdditionalCost] = useState(
+    String(initialBudget?.additional_cost ?? 0),
+  );
+  const [additionalCostNotes, setAdditionalCostNotes] = useState(
+    initialBudget?.additional_cost_notes ?? "",
+  );
+  const [notes, setNotes] = useState(initialBudget?.notes ?? "");
+  const status: Exclude<BudgetStatus, "aprobado"> =
     initialBudget && initialBudget.status !== "aprobado"
       ? initialBudget.status
-      : "pendiente",
-  );
+      : "pendiente";
   const [productQueryByRow, setProductQueryByRow] = useState<
     Record<string, string>
   >({});
@@ -93,24 +152,27 @@ export function BudgetForm({
       ? String(initialBudget.people_count)
       : "",
   );
+  const [effluentScope, setEffluentScope] = useState<EffluentScope | "">(
+    initialBudget?.effluent_scope ?? "",
+  );
   const [isVirginLand, setIsVirginLand] = useState<boolean | null>(
     typeof initialBudget?.is_virgin_land === "boolean"
       ? initialBudget.is_virgin_land
       : null,
   );
-  const [virginConnection, setVirginConnection] =
-    useState<VirginLandConnection | "">(
-      initialBudget?.virgin_land_connection ?? "",
-    );
+  const [hasHousing, setHasHousing] = useState<boolean | null>(
+    typeof initialBudget?.has_housing === "boolean"
+      ? initialBudget.has_housing
+      : null,
+  );
+  const [housingConnection, setHousingConnection] = useState<
+    HousingConnection | ""
+  >(initialBudget?.housing_connection ?? "");
   const [hasCesspool, setHasCesspool] = useState<boolean | null>(
     typeof initialBudget?.has_cesspool === "boolean"
       ? initialBudget.has_cesspool
       : null,
   );
-  const [interestProductId, setInterestProductId] = useState(
-    initialItems[0]?.product_id ?? "",
-  );
-  const [interestQuery, setInterestQuery] = useState("");
   const [clientErrors, setClientErrors] = useState<string | null>(null);
 
   const [state, formAction, pending] = useActionState(action, null);
@@ -123,18 +185,9 @@ export function BudgetForm({
     }, 0);
   }, [items]);
 
-  const total = Math.max(subtotal - (Number(discount) || 0), 0);
-
-  const interestOptions = useMemo(() => {
-    const q = interestQuery.trim().toLowerCase();
-    return products.filter((product) => {
-      if (!q) return true;
-      return (
-        product.name.toLowerCase().includes(q) ||
-        (product.sku?.toLowerCase().includes(q) ?? false)
-      );
-    });
-  }, [products, interestQuery]);
+  const discountAmount = Number(discount) || 0;
+  const additionalAmount = Number(additionalCost) || 0;
+  const total = Math.max(subtotal - discountAmount + additionalAmount, 0);
 
   function applyProduct(index: number, productId: string) {
     if (productId === "") {
@@ -168,44 +221,9 @@ export function BudgetForm({
     );
   }
 
-  function applyInterestProduct(productId: string) {
-    setInterestProductId(productId);
-    if (!productId) return;
-    const product = products.find((entry) => entry.id === productId);
-    if (!product) return;
-
-    setItems((current) => {
-      if (current.length === 0) {
-        return [
-          {
-            key: crypto.randomUUID(),
-            product_id: product.id,
-            description: product.name,
-            quantity: "1",
-            unit_price: String(product.sale_price),
-          },
-        ];
-      }
-      const [first, ...rest] = current;
-      return [
-        {
-          ...first,
-          product_id: product.id,
-          description: product.name,
-          unit_price: String(product.sale_price),
-        },
-        ...rest,
-      ];
-    });
-  }
-
-  function setVirgin(value: boolean) {
-    setIsVirginLand(value);
-    if (value) {
-      setHasCesspool(null);
-    } else {
-      setVirginConnection("");
-    }
+  function setHousing(value: boolean) {
+    setHasHousing(value);
+    if (!value) setHousingConnection("");
   }
 
   function validateClientBeforeSubmit(): boolean {
@@ -214,9 +232,12 @@ export function BudgetForm({
       client_phone: clientPhone,
       client_zone: clientZone,
       people_count: peopleCount,
+      effluent_scope: effluentScope,
       is_virgin_land:
         isVirginLand === null ? undefined : isVirginLand ? "true" : "false",
-      virgin_land_connection: virginConnection || undefined,
+      has_housing:
+        hasHousing === null ? undefined : hasHousing ? "true" : "false",
+      housing_connection: hasHousing === true ? housingConnection : null,
       has_cesspool:
         hasCesspool === null ? undefined : hasCesspool ? "true" : "false",
     });
@@ -249,6 +270,7 @@ export function BudgetForm({
         </div>
       ) : null}
 
+      <input type="hidden" name="status" value={status} />
       <input
         type="hidden"
         name="items_json"
@@ -265,6 +287,7 @@ export function BudgetForm({
       <input type="hidden" name="client_phone" value={clientPhone} />
       <input type="hidden" name="client_zone" value={clientZone} />
       <input type="hidden" name="people_count" value={peopleCount} />
+      <input type="hidden" name="effluent_scope" value={effluentScope} />
       <input
         type="hidden"
         name="is_virgin_land"
@@ -272,36 +295,33 @@ export function BudgetForm({
       />
       <input
         type="hidden"
-        name="virgin_land_connection"
-        value={isVirginLand === true ? virginConnection : ""}
+        name="has_housing"
+        value={hasHousing === null ? "" : hasHousing ? "true" : "false"}
+      />
+      <input
+        type="hidden"
+        name="housing_connection"
+        value={hasHousing === true ? housingConnection : ""}
       />
       <input
         type="hidden"
         name="has_cesspool"
         value={
-          isVirginLand === false
-            ? hasCesspool === null
-              ? ""
-              : hasCesspool
-                ? "true"
-                : "false"
-            : ""
+          hasCesspool === null ? "" : hasCesspool ? "true" : "false"
         }
       />
 
       <section className="space-y-4 rounded-2xl border border-border bg-white p-4">
         <div>
-          <h2 className="text-base font-semibold">
-            Datos del cliente y del terreno
-          </h2>
+          <h2 className="text-base font-semibold">Datos para el presupuesto</h2>
           <p className="mt-1 text-sm text-muted">
-            Relevamiento para armar el presupuesto y la visita.
+            Relevamiento del cliente para armar y pasar el presupuesto.
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="client_name_ui">Nombre</Label>
+            <Label htmlFor="client_name_ui">Nombre de cliente</Label>
             <Input
               id="client_name_ui"
               required
@@ -310,7 +330,7 @@ export function BudgetForm({
             />
           </div>
           <div>
-            <Label htmlFor="client_phone_ui">Teléfono</Label>
+            <Label htmlFor="client_phone_ui">Nro. de teléfono</Label>
             <Input
               id="client_phone_ui"
               required
@@ -324,7 +344,7 @@ export function BudgetForm({
             />
           </div>
           <div>
-            <Label htmlFor="client_zone_ui">Zona</Label>
+            <Label htmlFor="client_zone_ui">Localidad</Label>
             <Input
               id="client_zone_ui"
               required
@@ -346,220 +366,79 @@ export function BudgetForm({
           </div>
         </div>
 
-        <div>
-          <Label>¿Es terreno virgen?</Label>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                isVirginLand === true
-                  ? "border-transparent bg-brand-gradient text-white"
-                  : "border-border bg-white"
-              }`}
-              onClick={() => setVirgin(true)}
-            >
-              Sí
-            </button>
-            <button
-              type="button"
-              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                isVirginLand === false
-                  ? "border-transparent bg-brand-gradient text-white"
-                  : "border-border bg-white"
-              }`}
-              onClick={() => setVirgin(false)}
-            >
-              No
-            </button>
-          </div>
-        </div>
-
-        {isVirginLand === true ? (
-          <div>
-            <Label htmlFor="virgin_land_connection_ui">
-              ¿Con conexión o sin conexión?
-            </Label>
-            <Select
-              id="virgin_land_connection_ui"
-              value={virginConnection}
-              onChange={(event) =>
-                setVirginConnection(
-                  event.target.value as VirginLandConnection | "",
-                )
-              }
-              required
-            >
-              <option value="">Elegí una opción</option>
-              <option value="con_conexion">Con conexión</option>
-              <option value="sin_conexion">Sin conexión</option>
-            </Select>
-          </div>
-        ) : null}
-
-        {isVirginLand === false ? (
-          <div>
-            <Label>¿Actualmente tiene pozo ciego?</Label>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+        <fieldset>
+          <legend className="text-sm font-medium text-foreground">
+            ¿Es solo para inodoros o para todos los efluentes?
+          </legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {effluentOptions.map((option) => (
               <button
+                key={option.value}
                 type="button"
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                  hasCesspool === true
-                    ? "border-transparent bg-brand-gradient text-white"
-                    : "border-border bg-white"
-                }`}
-                onClick={() => setHasCesspool(true)}
+                className={choiceClass(effluentScope === option.value)}
+                aria-pressed={effluentScope === option.value}
+                onClick={() => setEffluentScope(option.value)}
               >
-                Sí
+                {option.label}
               </button>
-              <button
-                type="button"
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                  hasCesspool === false
-                    ? "border-transparent bg-brand-gradient text-white"
-                    : "border-border bg-white"
-                }`}
-                onClick={() => setHasCesspool(false)}
-              >
-                No
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div>
-          <Label htmlFor="interest_product">Producto de interés</Label>
-          <Input
-            className="mb-2"
-            placeholder="Buscar producto…"
-            value={interestQuery}
-            onChange={(event) => setInterestQuery(event.target.value)}
-          />
-          <Select
-            id="interest_product"
-            value={interestProductId}
-            onChange={(event) => applyInterestProduct(event.target.value)}
-          >
-            <option value="">Elegí un producto (opcional)</option>
-            {interestOptions.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
-                {product.sku ? ` (${product.sku})` : ""} —{" "}
-                {formatMoney(product.sale_price)}
-              </option>
             ))}
-          </Select>
-          <p className="mt-1 text-xs text-muted">
-            Se agrega como primer ítem del presupuesto, editable abajo.
-          </p>
-        </div>
-      </section>
+          </div>
+        </fieldset>
 
-      <section className="grid gap-4 rounded-2xl border border-border bg-white p-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Label htmlFor="title">Título</Label>
-          <Input
-            id="title"
-            name="title"
-            required
-            defaultValue={initialBudget?.title ?? ""}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="description">Descripción</Label>
-          <Textarea
-            id="description"
-            name="description"
-            rows={3}
-            defaultValue={initialBudget?.description ?? ""}
-          />
-        </div>
+        <YesNoField
+          label="¿Es terreno virgen?"
+          value={isVirginLand}
+          onChange={setIsVirginLand}
+        />
+
+        <YesNoField
+          label="¿Tiene vivienda?"
+          value={hasHousing}
+          onChange={setHousing}
+        />
+
+        {hasHousing === true ? (
+          <fieldset>
+            <legend className="text-sm font-medium text-foreground">
+              ¿Con conexión o sin conexión?
+            </legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {connectionOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={choiceClass(housingConnection === option.value)}
+                  aria-pressed={housingConnection === option.value}
+                  onClick={() => setHousingConnection(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        <YesNoField
+          label="¿Actualmente tiene pozo ciego?"
+          value={hasCesspool}
+          onChange={setHasCesspool}
+        />
+
         <div>
-          <Label htmlFor="client_email">Email</Label>
-          <Input
-            id="client_email"
-            name="client_email"
-            type="email"
-            defaultValue={initialBudget?.client_email ?? ""}
-          />
-        </div>
-        <div>
-          <Label htmlFor="valid_until">Válido hasta</Label>
-          <Input
-            id="valid_until"
-            name="valid_until"
-            type="date"
-            defaultValue={initialBudget?.valid_until ?? ""}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="client_address">Dirección</Label>
-          <Input
-            id="client_address"
-            name="client_address"
-            defaultValue={initialBudget?.client_address ?? ""}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="client_cross_streets">Entrecalles</Label>
-          <Input
-            id="client_cross_streets"
-            name="client_cross_streets"
-            defaultValue={initialBudget?.client_cross_streets ?? ""}
-            placeholder="Ej: entre San Martín y Belgrano"
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="client_maps_url">Link de Google Maps</Label>
-          <Input
-            id="client_maps_url"
-            name="client_maps_url"
-            type="url"
-            defaultValue={initialBudget?.client_maps_url ?? ""}
-            placeholder="https://maps.google.com/…"
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="notes">Notas</Label>
+          <Label htmlFor="notes">Observaciones</Label>
           <Textarea
             id="notes"
             name="notes"
-            rows={2}
-            defaultValue={initialBudget?.notes ?? ""}
-          />
-        </div>
-        <div>
-          <Label htmlFor="status">Estado</Label>
-          <Select
-            id="status"
-            name="status"
-            value={status}
-            onChange={(event) =>
-              setStatus(event.target.value as Exclude<BudgetStatus, "aprobado">)
-            }
-          >
-            <option value="borrador">Borrador</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="rechazado">Rechazado</option>
-            <option value="cancelado">Cancelado</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="discount">Descuento (ARS)</Label>
-          <Input
-            id="discount"
-            name="discount"
-            type="number"
-            min="0"
-            step="0.01"
-            value={discount}
-            onChange={(event) => setDiscount(event.target.value)}
+            rows={3}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
           />
         </div>
       </section>
 
       <section className="space-y-3 rounded-2xl border border-border bg-white p-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Ítems</h2>
+          <h2 className="text-base font-semibold">Productos</h2>
           <Button
             type="button"
             variant="secondary"
@@ -693,10 +572,53 @@ export function BudgetForm({
             );
           })}
         </div>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-border bg-white p-4">
+        <h2 className="text-base font-semibold">Descuentos y costos adicionales</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="discount">Descuento (ARS)</Label>
+            <Input
+              id="discount"
+              name="discount"
+              type="number"
+              min="0"
+              step="0.01"
+              value={discount}
+              onChange={(event) => setDiscount(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="additional_cost">Costo adicional (ARS)</Label>
+            <Input
+              id="additional_cost"
+              name="additional_cost"
+              type="number"
+              min="0"
+              step="0.01"
+              value={additionalCost}
+              onChange={(event) => setAdditionalCost(event.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="additional_cost_notes">
+              Observación del costo adicional
+            </Label>
+            <Textarea
+              id="additional_cost_notes"
+              name="additional_cost_notes"
+              rows={2}
+              value={additionalCostNotes}
+              onChange={(event) => setAdditionalCostNotes(event.target.value)}
+            />
+          </div>
+        </div>
 
         <div className="flex flex-col items-end gap-1 border-t border-border pt-3 text-sm">
           <p>Subtotal: {formatMoney(subtotal)}</p>
-          <p>Descuento: {formatMoney(Number(discount) || 0)}</p>
+          <p>Descuento: {formatMoney(discountAmount)}</p>
+          <p>Costos adicionales: {formatMoney(additionalAmount)}</p>
           <p className="text-base font-semibold">Total: {formatMoney(total)}</p>
         </div>
       </section>
