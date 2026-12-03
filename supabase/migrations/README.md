@@ -33,6 +33,9 @@ Migraciones actuales:
 3. `20261203120000_budget_shares.sql` — registro de compartidos por WhatsApp (`budget_shares` + enum `share_channel`)
 4. `20261203140000_budget_client_survey.sql` — zona, personas, terreno virgen / conexión / pozo ciego en `budgets`
 5. `20261203150000_interview_and_appointment_kind.sql` — estado `entrevista`, `appointment_kind`, datos de ubicación en citas
+6. `20261203180000_budget_quote_sheet.sql` — efluentes, vivienda/conexión, pozo independiente y costos adicionales
+
+Si el remoto solo tiene el esquema base + products, aplicá de una `../APPLY_ALL_PENDING.sql` en el SQL Editor (incluye 3–6, idempotente).
 
 No edites migraciones ya aplicadas: creá una nueva con timestamp posterior.
 
