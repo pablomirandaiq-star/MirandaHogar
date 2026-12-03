@@ -32,6 +32,7 @@ Migraciones actuales:
 2. `20261203010000_products.sql` — productos, costos y vínculo con presupuestos
 3. `20261203120000_budget_shares.sql` — registro de compartidos por WhatsApp (`budget_shares` + enum `share_channel`)
 4. `20261203140000_budget_client_survey.sql` — zona, personas, terreno virgen / conexión / pozo ciego en `budgets`
+5. `20261203150000_interview_and_appointment_kind.sql` — estado `entrevista`, `appointment_kind`, datos de ubicación en citas
 
 No edites migraciones ya aplicadas: creá una nueva con timestamp posterior.
 

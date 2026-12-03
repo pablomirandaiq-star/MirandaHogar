@@ -12,9 +12,11 @@ import {
 
 export function PeriodFilter({
   showSellerFilter = false,
+  showAppointmentKindFilter = false,
   sellers = [],
 }: {
   showSellerFilter?: boolean;
+  showAppointmentKindFilter?: boolean;
   sellers?: Array<{ id: string; full_name: string }>;
 }) {
   const router = useRouter();
@@ -103,6 +105,22 @@ export function PeriodFilter({
             />
           </div>
         </>
+      ) : null}
+
+      {showAppointmentKindFilter ? (
+        <div>
+          <Label htmlFor="tipo">Tipo de cita</Label>
+          <Select
+            id="tipo"
+            value={searchParams.get("tipo") ?? ""}
+            disabled={pending}
+            onChange={(event) => update({ tipo: event.target.value || null })}
+          >
+            <option value="">Todas</option>
+            <option value="entrevista">Entrevista</option>
+            <option value="instalacion">Instalación</option>
+          </Select>
+        </div>
       ) : null}
 
       {showSellerFilter ? (

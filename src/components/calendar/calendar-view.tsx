@@ -5,7 +5,11 @@ import { useMemo, useState, useTransition } from "react";
 
 import { AppointmentPhone } from "@/components/appointments/appointment-phone";
 import { updateAppointmentAction } from "@/lib/actions/appointments";
-import { AppointmentStatusBadge } from "@/components/ui/badge";
+import {
+  AppointmentKindBadge,
+  AppointmentStatusBadge,
+} from "@/components/ui/badge";
+import { appointmentKindLabel } from "@/lib/appointments/phone";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -188,13 +192,17 @@ export function CalendarView({
                         <button
                           key={item.id}
                           type="button"
-                          className="block w-full truncate rounded-md bg-brand-gradient px-1.5 py-0.5 text-[10px] text-white"
+                          className={`block w-full truncate rounded-md px-1.5 py-0.5 text-[10px] text-white ${
+                            item.kind === "entrevista"
+                              ? "bg-violet-600"
+                              : "bg-brand-gradient"
+                          }`}
                           onClick={(event) => {
                             event.stopPropagation();
                             setSelected(item);
                           }}
                         >
-                          {item.client_name}
+                          {appointmentKindLabel(item.kind)} · {item.client_name}
                         </button>
                       ))}
                       {items.length > 3 ? (
@@ -237,7 +245,10 @@ export function CalendarView({
                             {formatDateTime(item.ends_at)}
                           </p>
                         </div>
-                        <AppointmentStatusBadge status={item.status} />
+                        <div className="flex flex-col items-end gap-1">
+                          <AppointmentKindBadge kind={item.kind} />
+                          <AppointmentStatusBadge status={item.status} />
+                        </div>
                       </button>
                     ))}
                   </div>
@@ -261,9 +272,10 @@ export function CalendarView({
                 {error}
               </div>
             ) : null}
-            <p className="text-sm text-muted">
-              {selected.address || "Sin dirección"}
-            </p>
+            <div className="flex flex-wrap gap-2">
+              <AppointmentKindBadge kind={selected.kind} />
+              <AppointmentStatusBadge status={selected.status} />
+            </div>
             <dl className="space-y-2 text-sm">
               <div>
                 <dt className="text-xs text-muted">Nombre</dt>
@@ -278,6 +290,31 @@ export function CalendarView({
                   />
                 </dd>
               </div>
+              <div>
+                <dt className="text-xs text-muted">Dirección</dt>
+                <dd>{selected.address || "Sin dirección"}</dd>
+              </div>
+              {selected.cross_streets ? (
+                <div>
+                  <dt className="text-xs text-muted">Entrecalles</dt>
+                  <dd>{selected.cross_streets}</dd>
+                </div>
+              ) : null}
+              {selected.maps_url ? (
+                <div>
+                  <dt className="text-xs text-muted">Google Maps</dt>
+                  <dd>
+                    <a
+                      href={selected.maps_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-celeste hover:underline"
+                    >
+                      Abrir mapa
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
               {selected.client_zone ? (
                 <div>
                   <dt className="text-xs text-muted">Zona</dt>

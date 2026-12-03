@@ -10,10 +10,12 @@ export type UserRole = "vendedor" | "administrador";
 export type BudgetStatus =
   | "borrador"
   | "pendiente"
+  | "entrevista"
   | "aprobado"
   | "rechazado"
   | "cancelado";
 export type AppointmentStatus = "agendada" | "completada" | "cancelada";
+export type AppointmentKind = "entrevista" | "instalacion";
 export type ShareChannel = "whatsapp" | "whatsapp_business" | "otro";
 export type VirginLandConnection = "con_conexion" | "sin_conexion";
 
@@ -59,6 +61,8 @@ export type Database = {
           client_phone: string | null;
           client_email: string | null;
           client_address: string | null;
+          client_cross_streets: string | null;
+          client_maps_url: string | null;
           client_zone: string | null;
           people_count: number | null;
           is_virgin_land: boolean | null;
@@ -83,6 +87,8 @@ export type Database = {
           client_phone?: string | null;
           client_email?: string | null;
           client_address?: string | null;
+          client_cross_streets?: string | null;
+          client_maps_url?: string | null;
           client_zone?: string | null;
           people_count?: number | null;
           is_virgin_land?: boolean | null;
@@ -107,6 +113,8 @@ export type Database = {
           client_phone?: string | null;
           client_email?: string | null;
           client_address?: string | null;
+          client_cross_streets?: string | null;
+          client_maps_url?: string | null;
           client_zone?: string | null;
           people_count?: number | null;
           is_virgin_land?: boolean | null;
@@ -323,9 +331,13 @@ export type Database = {
           id: string;
           budget_id: string;
           seller_id: string;
+          kind: AppointmentKind;
           title: string;
           client_name: string;
+          client_phone: string | null;
           address: string | null;
+          cross_streets: string | null;
+          maps_url: string | null;
           starts_at: string;
           ends_at: string;
           status: AppointmentStatus;
@@ -337,9 +349,13 @@ export type Database = {
           id?: string;
           budget_id: string;
           seller_id: string;
+          kind?: AppointmentKind;
           title: string;
           client_name: string;
+          client_phone?: string | null;
           address?: string | null;
+          cross_streets?: string | null;
+          maps_url?: string | null;
           starts_at: string;
           ends_at: string;
           status?: AppointmentStatus;
@@ -351,9 +367,13 @@ export type Database = {
           id?: string;
           budget_id?: string;
           seller_id?: string;
+          kind?: AppointmentKind;
           title?: string;
           client_name?: string;
+          client_phone?: string | null;
           address?: string | null;
+          cross_streets?: string | null;
+          maps_url?: string | null;
           starts_at?: string;
           ends_at?: string;
           status?: AppointmentStatus;
@@ -365,7 +385,7 @@ export type Database = {
           {
             foreignKeyName: "appointments_budget_id_fkey";
             columns: ["budget_id"];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: "budgets";
             referencedColumns: ["id"];
           },
@@ -389,6 +409,25 @@ export type Database = {
           p_starts_at: string;
           p_ends_at: string;
           p_notes?: string | null;
+          p_client_name?: string | null;
+          p_client_phone?: string | null;
+          p_address?: string | null;
+          p_cross_streets?: string | null;
+          p_maps_url?: string | null;
+        };
+        Returns: Database["public"]["Tables"]["appointments"]["Row"];
+      };
+      schedule_interview: {
+        Args: {
+          p_budget_id: string;
+          p_starts_at: string;
+          p_ends_at: string;
+          p_notes?: string | null;
+          p_client_name?: string | null;
+          p_client_phone?: string | null;
+          p_address?: string | null;
+          p_cross_streets?: string | null;
+          p_maps_url?: string | null;
         };
         Returns: Database["public"]["Tables"]["appointments"]["Row"];
       };
@@ -430,6 +469,7 @@ export type Database = {
       user_role: UserRole;
       budget_status: BudgetStatus;
       appointment_status: AppointmentStatus;
+      appointment_kind: AppointmentKind;
       share_channel: ShareChannel;
     };
     CompositeTypes: {
@@ -454,10 +494,10 @@ export type ProductCatalogItem = Product & {
 };
 
 export type AppointmentWithClientPhone = Appointment & {
-  client_phone: string | null;
   client_zone: string | null;
   people_count: number | null;
   is_virgin_land: boolean | null;
   virgin_land_connection: VirginLandConnection | null;
   has_cesspool: boolean | null;
 };
+

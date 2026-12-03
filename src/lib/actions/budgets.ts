@@ -30,6 +30,14 @@ const budgetCoreSchema = z.object({
     z.string().trim().email("Email inválido.").optional(),
   ),
   client_address: z.string().trim().optional(),
+  client_cross_streets: z.string().trim().optional(),
+  client_maps_url: z.preprocess(
+    (value) =>
+      value === "" || value === undefined || value === null
+        ? undefined
+        : String(value).trim(),
+    z.string().url("Link de Google Maps inválido.").optional(),
+  ),
   notes: z.string().trim().optional(),
   discount: z.coerce.number().min(0).default(0),
   valid_until: z.string().optional(),
@@ -71,6 +79,8 @@ function parseBudgetForm(formData: FormData) {
     description: formData.get("description") || undefined,
     client_email: formData.get("client_email") || undefined,
     client_address: formData.get("client_address") || undefined,
+    client_cross_streets: formData.get("client_cross_streets") || undefined,
+    client_maps_url: formData.get("client_maps_url") || undefined,
     notes: formData.get("notes") || undefined,
     discount: formData.get("discount") || 0,
     valid_until: formData.get("valid_until") || undefined,
@@ -118,6 +128,8 @@ export async function createBudgetAction(
       client_phone: payload.client_phone,
       client_email: payload.client_email || null,
       client_address: payload.client_address || null,
+      client_cross_streets: payload.client_cross_streets || null,
+      client_maps_url: payload.client_maps_url || null,
       client_zone: payload.client_zone,
       people_count: payload.people_count,
       is_virgin_land: payload.is_virgin_land,
@@ -195,6 +207,8 @@ export async function updateBudgetAction(
       client_phone: payload.client_phone,
       client_email: payload.client_email || null,
       client_address: payload.client_address || null,
+      client_cross_streets: payload.client_cross_streets || null,
+      client_maps_url: payload.client_maps_url || null,
       client_zone: payload.client_zone,
       people_count: payload.people_count,
       is_virgin_land: payload.is_virgin_land,
@@ -236,7 +250,7 @@ export async function updateBudgetAction(
 
 export async function updateBudgetStatusAction(
   budgetId: string,
-  status: Exclude<BudgetStatus, "aprobado">,
+  status: Exclude<BudgetStatus, "aprobado" | "entrevista">,
 ): Promise<ActionResult> {
   await requireUser();
   const supabase = await createClient();
@@ -264,18 +278,74 @@ export async function updateBudgetStatusAction(
   return ok(undefined, "Estado actualizado.");
 }
 
-const approveSchema = z.object({
+const scheduleSchema = z.object({
   budget_id: z.string().uuid(),
   starts_at: z.string().min(1),
   ends_at: z.string().min(1),
   notes: z.string().optional(),
+  client_name: z.string().trim().min(2, "Ingresá el nombre del cliente."),
+  client_phone: z.string().trim().min(1, "Ingresá el teléfono."),
+  address: z.string().trim().min(1, "Ingresá la dirección."),
+  cross_streets: z.string().trim().optional(),
+  maps_url: z.preprocess(
+    (value) =>
+      value === "" || value === undefined || value === null
+        ? undefined
+        : String(value).trim(),
+    z.string().url("Link de Google Maps inválido.").optional(),
+  ),
 });
 
+export type SchedulePrefill = {
+  client_name: string;
+  client_phone: string;
+  address: string;
+  cross_streets: string;
+  maps_url: string;
+};
+
+export async function getSchedulePrefillAction(
+  budgetId: string,
+): Promise<ActionResult<SchedulePrefill>> {
+  await requireUser();
+  const idParsed = z.string().uuid().safeParse(budgetId);
+  if (!idParsed.success) return fail("Presupuesto inválido.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("budgets")
+    .select(
+      "client_name, client_phone, client_address, client_cross_streets, client_maps_url",
+    )
+    .eq("id", budgetId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return fail(error?.message ?? "Presupuesto no encontrado.");
+  }
+
+  return ok({
+    client_name: data.client_name ?? "",
+    client_phone: data.client_phone ?? "",
+    address: data.client_address ?? "",
+    cross_streets: data.client_cross_streets ?? "",
+    maps_url: data.client_maps_url ?? "",
+  });
+}
+
+function revalidateSchedule(budgetId: string) {
+  revalidatePath("/presupuestos");
+  revalidatePath(`/presupuestos/${budgetId}`);
+  revalidatePath("/calendario");
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/dashboard");
+}
+
 export async function approveBudgetAction(
-  input: z.infer<typeof approveSchema>,
+  input: z.infer<typeof scheduleSchema>,
 ): Promise<ActionResult> {
   await requireUser();
-  const parsed = approveSchema.safeParse(input);
+  const parsed = scheduleSchema.safeParse(input);
   if (!parsed.success) {
     return fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
   }
@@ -286,16 +356,47 @@ export async function approveBudgetAction(
     p_starts_at: parsed.data.starts_at,
     p_ends_at: parsed.data.ends_at,
     p_notes: parsed.data.notes || null,
+    p_client_name: parsed.data.client_name,
+    p_client_phone: parsed.data.client_phone,
+    p_address: parsed.data.address,
+    p_cross_streets: parsed.data.cross_streets || null,
+    p_maps_url: parsed.data.maps_url || null,
   });
 
   if (error) {
     return fail(error.message);
   }
 
-  revalidatePath("/presupuestos");
-  revalidatePath(`/presupuestos/${parsed.data.budget_id}`);
-  revalidatePath("/calendario");
-  revalidatePath("/dashboard");
-  revalidatePath("/admin/dashboard");
-  return ok(undefined, "Presupuesto aprobado y cita creada.");
+  revalidateSchedule(parsed.data.budget_id);
+  return ok(undefined, "Presupuesto aprobado e instalación agendada.");
+}
+
+export async function scheduleInterviewAction(
+  input: z.infer<typeof scheduleSchema>,
+): Promise<ActionResult> {
+  await requireUser();
+  const parsed = scheduleSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("schedule_interview", {
+    p_budget_id: parsed.data.budget_id,
+    p_starts_at: parsed.data.starts_at,
+    p_ends_at: parsed.data.ends_at,
+    p_notes: parsed.data.notes || null,
+    p_client_name: parsed.data.client_name,
+    p_client_phone: parsed.data.client_phone,
+    p_address: parsed.data.address,
+    p_cross_streets: parsed.data.cross_streets || null,
+    p_maps_url: parsed.data.maps_url || null,
+  });
+
+  if (error) {
+    return fail(error.message);
+  }
+
+  revalidateSchedule(parsed.data.budget_id);
+  return ok(undefined, "Entrevista agendada.");
 }

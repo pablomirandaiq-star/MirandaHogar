@@ -10,6 +10,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { periodTarget, resolvePeriod } from "@/lib/periods";
 import { createClient } from "@/lib/supabase/server";
+import type { AppointmentKind } from "@/types/database";
 
 export default async function CalendarioPage({
   searchParams,
@@ -24,6 +25,7 @@ export default async function CalendarioPage({
     hasta: params.hasta,
     mes: params.mes,
   });
+  const tipo = params.tipo as AppointmentKind | "todos" | undefined;
 
   const supabase = await createClient();
   let request = supabase
@@ -38,6 +40,10 @@ export default async function CalendarioPage({
     params.periodo === "hoy"
   ) {
     request = request.gte("starts_at", period.from).lt("starts_at", period.to);
+  }
+
+  if (tipo === "entrevista" || tipo === "instalacion") {
+    request = request.eq("kind", tipo);
   }
 
   if (session.profile.role !== "administrador") {
@@ -66,7 +72,7 @@ export default async function CalendarioPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
         <p className="mt-1 text-sm text-muted">
-          Vistas mes, semana y día de tus citas.
+          Entrevistas e instalaciones en vistas mes, semana y día.
         </p>
       </div>
 
@@ -74,6 +80,7 @@ export default async function CalendarioPage({
         <PeriodFilter
           showSellerFilter={session.profile.role === "administrador"}
           sellers={sellersResult.data ?? []}
+          showAppointmentKindFilter
         />
       </Suspense>
 

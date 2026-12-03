@@ -28,16 +28,19 @@ export function withClientPhone(
     id: row.id,
     budget_id: row.budget_id,
     seller_id: row.seller_id,
+    kind: row.kind ?? "instalacion",
     title: row.title,
     client_name: row.client_name,
     address: row.address,
+    cross_streets: row.cross_streets ?? null,
+    maps_url: row.maps_url ?? null,
     starts_at: row.starts_at,
     ends_at: row.ends_at,
     status: row.status,
     notes: row.notes,
     created_at: row.created_at,
     updated_at: row.updated_at,
-    client_phone: budget?.client_phone ?? null,
+    client_phone: row.client_phone ?? budget?.client_phone ?? null,
     client_zone: budget?.client_zone ?? null,
     people_count: budget?.people_count ?? null,
     is_virgin_land: budget?.is_virgin_land ?? null,
@@ -48,3 +51,7 @@ export function withClientPhone(
 
 export const BUDGET_SURVEY_SELECT =
   "client_phone, client_zone, people_count, is_virgin_land, virgin_land_connection, has_cesspool";
+
+export function appointmentKindLabel(kind: "entrevista" | "instalacion"): string {
+  return kind === "entrevista" ? "Entrevista" : "Instalación";
+}

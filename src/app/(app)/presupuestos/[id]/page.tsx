@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ApproveBudgetButton } from "@/components/budgets/approve-budget-modal";
+import {
+  ApproveBudgetButton,
+  ScheduleInterviewButton,
+} from "@/components/budgets/approve-budget-modal";
 import { BudgetDetailPhone } from "@/components/budgets/budget-detail-phone";
 import { ShareBudgetButton } from "@/components/budgets/share-budget-modal";
 import {
+  AppointmentKindBadge,
   AppointmentStatusBadge,
   BudgetStatusBadge,
 } from "@/components/ui/badge";
+import { appointmentKindLabel } from "@/lib/appointments/phone";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import {
@@ -41,7 +46,7 @@ export default async function PresupuestoDetailPage({
 
   if (!budget) notFound();
 
-  const [itemsResult, appointmentResult, shareResult] = await Promise.all([
+  const [itemsResult, appointmentsResult, shareResult] = await Promise.all([
     supabase
       .from("budget_items")
       .select("*")
@@ -51,7 +56,7 @@ export default async function PresupuestoDetailPage({
       .from("appointments")
       .select("*")
       .eq("budget_id", id)
-      .maybeSingle(),
+      .order("starts_at", { ascending: true }),
     supabase
       .from("budget_shares")
       .select("created_at, channel")
@@ -63,7 +68,9 @@ export default async function PresupuestoDetailPage({
   ]);
 
   const items = itemsResult.data;
-  const appointment = appointmentResult.data;
+  const appointments = appointmentsResult.data ?? [];
+  const hasInterview = appointments.some((item) => item.kind === "entrevista");
+  const hasInstall = appointments.some((item) => item.kind === "instalacion");
   const lastShare = shareResult.error ? null : shareResult.data;
 
   return (
@@ -99,7 +106,12 @@ export default async function PresupuestoDetailPage({
               >
                 Editar
               </Link>
-              <ApproveBudgetButton budgetId={budget.id} />
+              {!hasInterview ? (
+                <ScheduleInterviewButton budgetId={budget.id} />
+              ) : null}
+              {!hasInstall ? (
+                <ApproveBudgetButton budgetId={budget.id} />
+              ) : null}
             </>
           ) : null}
         </div>
@@ -138,6 +150,27 @@ export default async function PresupuestoDetailPage({
               <div>
                 <dt className="text-muted">Dirección</dt>
                 <dd>{budget.client_address}</dd>
+              </div>
+            ) : null}
+            {budget.client_cross_streets ? (
+              <div>
+                <dt className="text-muted">Entrecalles</dt>
+                <dd>{budget.client_cross_streets}</dd>
+              </div>
+            ) : null}
+            {budget.client_maps_url ? (
+              <div>
+                <dt className="text-muted">Google Maps</dt>
+                <dd>
+                  <a
+                    href={budget.client_maps_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-celeste hover:underline"
+                  >
+                    Abrir mapa
+                  </a>
+                </dd>
               </div>
             ) : null}
           </dl>
@@ -215,44 +248,80 @@ export default async function PresupuestoDetailPage({
         </div>
       </Card>
 
-      {appointment ? (
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold">Cita asociada</h2>
-              <p className="mt-1 text-sm text-muted">{appointment.title}</p>
-            </div>
-            <AppointmentStatusBadge status={appointment.status} />
-          </div>
-          <dl className="mt-3 space-y-2 text-sm">
-            <div>
-              <dt className="text-muted">Inicio</dt>
-              <dd>{formatDateTime(appointment.starts_at)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Fin</dt>
-              <dd>{formatDateTime(appointment.ends_at)}</dd>
-            </div>
-            {appointment.address ? (
-              <div>
-                <dt className="text-muted">Dirección</dt>
-                <dd>{appointment.address}</dd>
+      {appointments.length > 0 ? (
+        <div className="space-y-3">
+          {appointments.map((appointment) => (
+            <Card key={appointment.id}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">
+                    {appointmentKindLabel(appointment.kind)}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{appointment.title}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <AppointmentKindBadge kind={appointment.kind} />
+                  <AppointmentStatusBadge status={appointment.status} />
+                </div>
               </div>
-            ) : null}
-            {appointment.notes ? (
-              <div>
-                <dt className="text-muted">Notas</dt>
-                <dd>{appointment.notes}</dd>
-              </div>
-            ) : null}
-          </dl>
-          <Link
-            href="/calendario"
-            className="mt-4 inline-flex text-sm font-medium text-celeste"
-          >
-            Ver en calendario
-          </Link>
-        </Card>
+              <dl className="mt-3 space-y-2 text-sm">
+                <div>
+                  <dt className="text-muted">Inicio</dt>
+                  <dd>{formatDateTime(appointment.starts_at)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Fin</dt>
+                  <dd>{formatDateTime(appointment.ends_at)}</dd>
+                </div>
+                {appointment.client_phone ? (
+                  <div>
+                    <dt className="text-muted">Teléfono</dt>
+                    <dd>{appointment.client_phone}</dd>
+                  </div>
+                ) : null}
+                {appointment.address ? (
+                  <div>
+                    <dt className="text-muted">Dirección</dt>
+                    <dd>{appointment.address}</dd>
+                  </div>
+                ) : null}
+                {appointment.cross_streets ? (
+                  <div>
+                    <dt className="text-muted">Entrecalles</dt>
+                    <dd>{appointment.cross_streets}</dd>
+                  </div>
+                ) : null}
+                {appointment.maps_url ? (
+                  <div>
+                    <dt className="text-muted">Google Maps</dt>
+                    <dd>
+                      <a
+                        href={appointment.maps_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-celeste hover:underline"
+                      >
+                        Abrir mapa
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {appointment.notes ? (
+                  <div>
+                    <dt className="text-muted">Notas</dt>
+                    <dd>{appointment.notes}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              <Link
+                href="/calendario"
+                className="mt-4 inline-flex text-sm font-medium text-celeste"
+              >
+                Ver en calendario
+              </Link>
+            </Card>
+          ))}
+        </div>
       ) : null}
     </div>
   );

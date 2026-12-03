@@ -96,7 +96,8 @@ Opción B — SQL Editor: pegá el contenido de cada migración pendiente.
 Esquema inicial: `supabase/migrations/20261202235318_initial_schema.sql`.  
 Productos / costos: `supabase/migrations/20261203010000_products.sql`.  
 Compartidos WhatsApp: `supabase/migrations/20261203120000_budget_shares.sql`.  
-Relevamiento cliente/terreno: `supabase/migrations/20261203140000_budget_client_survey.sql`.
+Relevamiento cliente/terreno: `supabase/migrations/20261203140000_budget_client_survey.sql`.  
+Entrevista / tipo de cita: `supabase/migrations/20261203150000_interview_and_appointment_kind.sql`.
 
 Detalle del flujo en `supabase/migrations/README.md`.
 
@@ -121,8 +122,17 @@ Columnas de cliente/terreno (además de `client_name` / `client_phone`):
 | `is_virgin_land` | boolean | ¿Terreno virgen? |
 | `virgin_land_connection` | text | Solo si virgen: `con_conexion` / `sin_conexion`; si no, NULL |
 | `has_cesspool` | boolean | Solo si no es virgen; si es virgen, NULL |
+| `client_cross_streets` | text | Entrecalles |
+| `client_maps_url` | text | Link de Google Maps |
 
 Constraints en DB refuerzan la coherencia condicional. Migración: `20261203140000_budget_client_survey.sql` (atajo `APPLY_BUDGET_CLIENT_SURVEY.sql`).
+
+### Citas: entrevista e instalación
+
+- Estado de presupuesto `entrevista` (además de borrador/pendiente/aprobado/…).
+- Cada cita tiene `kind`: `entrevista` | `instalacion` (puede haber una de cada una por presupuesto).
+- Al agendar se guardan nombre, teléfono, dirección, entrecalles y link de Maps en la cita.
+- Migración: `20261203150000_interview_and_appointment_kind.sql` (atajo `APPLY_INTERVIEW_APPOINTMENT_KIND.sql`).
 
 Los vendedores **no** deben hacer join a `product_costs` ni a `budget_item_costs`.
 

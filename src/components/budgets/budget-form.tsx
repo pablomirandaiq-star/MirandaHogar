@@ -500,6 +500,25 @@ export function BudgetForm({
           />
         </div>
         <div className="sm:col-span-2">
+          <Label htmlFor="client_cross_streets">Entrecalles</Label>
+          <Input
+            id="client_cross_streets"
+            name="client_cross_streets"
+            defaultValue={initialBudget?.client_cross_streets ?? ""}
+            placeholder="Ej: entre San Martín y Belgrano"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="client_maps_url">Link de Google Maps</Label>
+          <Input
+            id="client_maps_url"
+            name="client_maps_url"
+            type="url"
+            defaultValue={initialBudget?.client_maps_url ?? ""}
+            placeholder="https://maps.google.com/…"
+          />
+        </div>
+        <div className="sm:col-span-2">
           <Label htmlFor="notes">Notas</Label>
           <Textarea
             id="notes"

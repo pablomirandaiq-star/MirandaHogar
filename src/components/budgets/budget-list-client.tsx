@@ -95,6 +95,7 @@ export function BudgetListClient({
           <option value="">Todos los estados</option>
           <option value="borrador">Borrador</option>
           <option value="pendiente">Pendiente</option>
+          <option value="entrevista">Entrevista</option>
           <option value="aprobado">Aprobado</option>
           <option value="rechazado">Rechazado</option>
           <option value="cancelado">Cancelado</option>
