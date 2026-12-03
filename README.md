@@ -1,18 +1,19 @@
 # Miranda Hogar
 
-App web interna para gestionar **presupuestos** y **agenda de ventas**.  
+App web interna para gestionar **presupuestos**, **productos** y **agenda de ventas**.  
 Stack: Next.js 16 (App Router) + TypeScript + Tailwind CSS + Supabase (Auth + Postgres) + Vercel.
 
 Interfaz en **español (es-AR)**, moneda **ARS**, zona horaria **America/Argentina/Buenos_Aires**.
 
 ## Arquitectura
 
-- `src/app/(app)`: rutas autenticadas (dashboard, presupuestos, calendario, admin).
+- `src/app/(app)`: rutas autenticadas (dashboard, presupuestos, productos, calendario, admin).
 - `src/app/login`: ingreso con usuario y contraseña.
 - `src/proxy.ts`: refresca la sesión de Supabase y protege rutas.
 - `src/lib/supabase`: clientes browser / server / admin (service role solo servidor).
 - `src/lib/actions`: Server Actions con validación Zod.
 - `src/lib/periods.ts`: rangos de fechas centralizados (con tests Vitest).
+- `src/lib/products/margin.ts`: cálculo de margen (tests Vitest).
 - `supabase/migrations`: esquema, RLS, RPC `approve_budget` y métricas.
 - `public/brand/`: logo oficial de Miranda Hogar (`BrandLogo` en header y login).
 
@@ -20,8 +21,8 @@ Interfaz en **español (es-AR)**, moneda **ARS**, zona horaria **America/Argenti
 
 | Rol | Acceso |
 | --- | --- |
-| `vendedor` | Sus presupuestos, su calendario y sus métricas |
-| `administrador` | Todo lo anterior de todos + `/admin/dashboard` y `/admin/usuarios` |
+| `vendedor` | Sus presupuestos, su calendario, sus métricas y catálogo de productos (solo lectura: nombre, SKU, unidad, precio de venta). **Nunca ve costos.** |
+| `administrador` | Todo lo anterior de todos + `/admin/dashboard`, `/admin/usuarios` y ABM de productos con precio de compra / margen |
 
 ### Login con username (no email)
 
@@ -82,10 +83,22 @@ npx supabase link --project-ref <project-id>
 npx supabase db push
 ```
 
-Opción B — SQL Editor: pegá el contenido de  
-`supabase/migrations/20261202235318_initial_schema.sql`.
+Opción B — SQL Editor: pegá el contenido de cada migración pendiente.  
+Esquema inicial: `supabase/migrations/20261202235318_initial_schema.sql`.  
+Productos / costos: `supabase/migrations/20261203010000_products.sql`.
 
 Detalle del flujo en `supabase/migrations/README.md`.
+
+### Modelo de datos (productos y costos)
+
+| Tabla | Quién lee | Quién escribe | Notas |
+| --- | --- | --- | --- |
+| `products` | Autenticados activos (solo `is_active`); admin ve todos | Solo admin | Precio de venta público para el equipo |
+| `product_costs` | Solo admin (`is_admin()`) | Solo admin | Precio de compra en tabla aparte (RLS por fila) |
+| `budget_items.product_id` | Según RLS del presupuesto | Según RLS del presupuesto | Snapshot: `description` y `unit_price` se copian al elegir producto |
+| `budget_item_costs` | Solo admin | Trigger SECURITY DEFINER al insertar ítem con producto | Snapshot de costo para margen real; no se recalcula en edits de cantidad |
+
+Los vendedores **no** deben hacer join a `product_costs` ni a `budget_item_costs`.
 
 ### Primer administrador
 
@@ -102,7 +115,7 @@ Con la base local arriba:
 npm run db:types
 ```
 
-Si no podés conectar, los tipos actuales en `src/types/database.ts` ya reflejan el esquema inicial.
+Si no podés conectar, los tipos actuales en `src/types/database.ts` ya reflejan el esquema (incluye productos).
 
 ## Flujo de ramas
 
