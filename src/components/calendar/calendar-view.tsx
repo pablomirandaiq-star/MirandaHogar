@@ -15,8 +15,11 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import {
   formatCesspoolLabel,
+  formatConnectionLabel,
+  formatEffluentScopeLabel,
   formatVirginConnectionLabel,
   formatVirginLandLabel,
+  formatYesNo,
 } from "@/lib/budgets/survey-schema";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -317,7 +320,7 @@ export function CalendarView({
               ) : null}
               {selected.client_zone ? (
                 <div>
-                  <dt className="text-xs text-muted">Zona</dt>
+                  <dt className="text-xs text-muted">Localidad</dt>
                   <dd>{selected.client_zone}</dd>
                 </div>
               ) : null}
@@ -327,13 +330,33 @@ export function CalendarView({
                   <dd>{selected.people_count}</dd>
                 </div>
               ) : null}
+              {formatEffluentScopeLabel(selected.effluent_scope) ? (
+                <div>
+                  <dt className="text-xs text-muted">Efluentes</dt>
+                  <dd>{formatEffluentScopeLabel(selected.effluent_scope)}</dd>
+                </div>
+              ) : null}
               {formatVirginLandLabel(selected.is_virgin_land) ? (
                 <div>
                   <dt className="text-xs text-muted">Terreno virgen</dt>
                   <dd>{formatVirginLandLabel(selected.is_virgin_land)}</dd>
                 </div>
               ) : null}
-              {formatVirginConnectionLabel(selected.virgin_land_connection) ? (
+              {formatYesNo(selected.has_housing) ? (
+                <div>
+                  <dt className="text-xs text-muted">Vivienda</dt>
+                  <dd>{formatYesNo(selected.has_housing)}</dd>
+                </div>
+              ) : null}
+              {selected.has_housing === true &&
+              formatConnectionLabel(selected.housing_connection) ? (
+                <div>
+                  <dt className="text-xs text-muted">Conexión</dt>
+                  <dd>{formatConnectionLabel(selected.housing_connection)}</dd>
+                </div>
+              ) : null}
+              {selected.has_housing == null &&
+              formatVirginConnectionLabel(selected.virgin_land_connection) ? (
                 <div>
                   <dt className="text-xs text-muted">Conexión</dt>
                   <dd>

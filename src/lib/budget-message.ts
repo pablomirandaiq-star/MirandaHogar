@@ -1,3 +1,4 @@
+import { formatEffluentScopeLabel } from "@/lib/budgets/survey-schema";
 import { formatBudgetNumber, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { phoneMatchesSearch } from "@/lib/whatsapp";
 
@@ -13,9 +14,12 @@ export type BudgetMessageInput = {
   client_name: string;
   client_zone?: string | null;
   people_count?: number | null;
+  effluent_scope?: string | null;
   created_at: string;
   valid_until: string | null;
   discount: number;
+  additional_cost?: number;
+  additional_cost_notes?: string | null;
   total: number;
   notes: string | null;
   status: string;
@@ -29,10 +33,14 @@ export function buildBudgetWhatsAppMessage(input: BudgetMessageInput): string {
   lines.push(`*Miranda Hogar* - Presupuesto ${formatBudgetNumber(input.number)}`);
   lines.push(`Cliente: ${input.client_name}`);
   if (input.client_zone?.trim()) {
-    lines.push(`Zona: ${input.client_zone.trim()}`);
+    lines.push(`Localidad: ${input.client_zone.trim()}`);
   }
   if (input.people_count != null && Number(input.people_count) > 0) {
     lines.push(`Personas: ${input.people_count}`);
+  }
+  const alcance = formatEffluentScopeLabel(input.effluent_scope);
+  if (alcance) {
+    lines.push(`Alcance: ${alcance}`);
   }
   lines.push(
     `Fecha: ${formatDate(input.created_at)}${
@@ -62,11 +70,17 @@ export function buildBudgetWhatsAppMessage(input: BudgetMessageInput): string {
   if (Number(input.discount) > 0) {
     lines.push(`Descuento: ${formatMoney(input.discount)}`);
   }
+  if (Number(input.additional_cost) > 0) {
+    lines.push(`Adicionales: ${formatMoney(input.additional_cost)}`);
+    if (input.additional_cost_notes?.trim()) {
+      lines.push(input.additional_cost_notes.trim());
+    }
+  }
   lines.push(`*TOTAL: ${formatMoney(input.total)}*`);
 
   if (input.notes?.trim()) {
     lines.push("");
-    lines.push("Notas / condiciones:");
+    lines.push("Observaciones:");
     lines.push(input.notes.trim());
   }
 
