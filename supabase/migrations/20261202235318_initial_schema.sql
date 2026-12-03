@@ -79,31 +79,39 @@ execute function public.set_updated_at();
 -- ---------------------------------------------------------------------------
 create or replace function private.is_admin()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (
+begin
+  return exists (
     select 1
     from public.profiles p
     where p.id = (select auth.uid())
       and p.role = 'administrador'::public.user_role
       and p.is_active = true
   );
+end;
 $$;
 
 create or replace function private.current_role()
 returns public.user_role
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_role public.user_role;
+begin
   select p.role
+  into v_role
   from public.profiles p
   where p.id = (select auth.uid())
   limit 1;
+  return v_role;
+end;
 $$;
 
 create or replace function public.is_admin()

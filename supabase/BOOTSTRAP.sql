@@ -1,8 +1,8 @@
--- Miranda Hogar bootstrap: schema + primer admin
--- Pegá TODO este archivo en Supabase → SQL Editor → Run
---
--- IMPORTANTE: ejecutá el archivo completo de una sola vez.
--- Si falló un intento anterior a mitad de camino, volvé a pegar TODO este archivo.
+-- ============================================================
+-- Miranda Hogar — BOOTSTRAP v2 (2026-12-03)
+-- SI VES ESTE ENCABEZADO, ES EL ARCHIVO CORRECTO.
+-- Borrá todo lo que haya en el SQL Editor antes de pegar.
+-- ============================================================
 
 -- Miranda Hogar: esquema inicial (enums, tablas, RLS, RPC)
 
@@ -85,31 +85,39 @@ execute function public.set_updated_at();
 -- ---------------------------------------------------------------------------
 create or replace function private.is_admin()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (
+begin
+  return exists (
     select 1
     from public.profiles p
     where p.id = (select auth.uid())
       and p.role = 'administrador'::public.user_role
       and p.is_active = true
   );
+end;
 $$;
 
 create or replace function private.current_role()
 returns public.user_role
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_role public.user_role;
+begin
   select p.role
+  into v_role
   from public.profiles p
   where p.id = (select auth.uid())
   limit 1;
+  return v_role;
+end;
 $$;
 
 create or replace function public.is_admin()
