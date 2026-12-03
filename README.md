@@ -95,7 +95,8 @@ npx supabase db push
 Opción B — SQL Editor: pegá el contenido de cada migración pendiente.  
 Esquema inicial: `supabase/migrations/20261202235318_initial_schema.sql`.  
 Productos / costos: `supabase/migrations/20261203010000_products.sql`.  
-Compartidos WhatsApp: `supabase/migrations/20261203120000_budget_shares.sql`.
+Compartidos WhatsApp: `supabase/migrations/20261203120000_budget_shares.sql`.  
+Relevamiento cliente/terreno: `supabase/migrations/20261203140000_budget_client_survey.sql`.
 
 Detalle del flujo en `supabase/migrations/README.md`.
 
@@ -108,6 +109,20 @@ Detalle del flujo en `supabase/migrations/README.md`.
 | `budget_items.product_id` | Según RLS del presupuesto | Según RLS del presupuesto | Snapshot: `description` y `unit_price` se copian al elegir producto |
 | `budget_item_costs` | Solo admin | Trigger SECURITY DEFINER al insertar ítem con producto | Snapshot de costo para margen real; no se recalcula en edits de cantidad |
 | `budget_shares` | Vendedor: solo de sus presupuestos; admin: todos | Insert autenticado (vendedor de su presupuesto / admin) | Auditoría de compartidos WhatsApp; sin acceso anónimo |
+
+### Relevamiento en `budgets`
+
+Columnas de cliente/terreno (además de `client_name` / `client_phone`):
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `client_zone` | text | Zona (texto libre) |
+| `people_count` | integer | Cantidad de personas (`> 0` si no es null) |
+| `is_virgin_land` | boolean | ¿Terreno virgen? |
+| `virgin_land_connection` | text | Solo si virgen: `con_conexion` / `sin_conexion`; si no, NULL |
+| `has_cesspool` | boolean | Solo si no es virgen; si es virgen, NULL |
+
+Constraints en DB refuerzan la coherencia condicional. Migración: `20261203140000_budget_client_survey.sql` (atajo `APPLY_BUDGET_CLIENT_SURVEY.sql`).
 
 Los vendedores **no** deben hacer join a `product_costs` ni a `budget_item_costs`.
 

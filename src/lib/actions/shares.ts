@@ -73,6 +73,8 @@ export async function getBudgetSharePayloadAction(
   const input: BudgetMessageInput = {
     number: budget.number,
     client_name: budget.client_name,
+    client_zone: budget.client_zone,
+    people_count: budget.people_count,
     created_at: budget.created_at,
     valid_until: budget.valid_until,
     discount: Number(budget.discount),

@@ -9,6 +9,11 @@ import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import {
+  formatCesspoolLabel,
+  formatVirginConnectionLabel,
+  formatVirginLandLabel,
+} from "@/lib/budgets/survey-schema";
 import { formatDateTime } from "@/lib/format";
 import {
   APP_TIME_ZONE,
@@ -259,13 +264,55 @@ export function CalendarView({
             <p className="text-sm text-muted">
               {selected.address || "Sin dirección"}
             </p>
-            <div>
-              <p className="text-xs text-muted">Teléfono</p>
-              <AppointmentPhone
-                phone={selected.client_phone}
-                budgetId={selected.budget_id}
-              />
-            </div>
+            <dl className="space-y-2 text-sm">
+              <div>
+                <dt className="text-xs text-muted">Nombre</dt>
+                <dd className="font-medium">{selected.client_name}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Teléfono</dt>
+                <dd>
+                  <AppointmentPhone
+                    phone={selected.client_phone}
+                    budgetId={selected.budget_id}
+                  />
+                </dd>
+              </div>
+              {selected.client_zone ? (
+                <div>
+                  <dt className="text-xs text-muted">Zona</dt>
+                  <dd>{selected.client_zone}</dd>
+                </div>
+              ) : null}
+              {selected.people_count != null ? (
+                <div>
+                  <dt className="text-xs text-muted">Cantidad de personas</dt>
+                  <dd>{selected.people_count}</dd>
+                </div>
+              ) : null}
+              {formatVirginLandLabel(selected.is_virgin_land) ? (
+                <div>
+                  <dt className="text-xs text-muted">Terreno virgen</dt>
+                  <dd>{formatVirginLandLabel(selected.is_virgin_land)}</dd>
+                </div>
+              ) : null}
+              {formatVirginConnectionLabel(selected.virgin_land_connection) ? (
+                <div>
+                  <dt className="text-xs text-muted">Conexión</dt>
+                  <dd>
+                    {formatVirginConnectionLabel(
+                      selected.virgin_land_connection,
+                    )}
+                  </dd>
+                </div>
+              ) : null}
+              {formatCesspoolLabel(selected.has_cesspool) ? (
+                <div>
+                  <dt className="text-xs text-muted">Pozo ciego</dt>
+                  <dd>{formatCesspoolLabel(selected.has_cesspool)}</dd>
+                </div>
+              ) : null}
+            </dl>
             <Link
               href={`/presupuestos/${selected.budget_id}`}
               className="text-sm font-medium text-celeste"

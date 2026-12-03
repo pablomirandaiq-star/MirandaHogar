@@ -11,6 +11,11 @@ import {
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import {
+  formatCesspoolLabel,
+  formatVirginConnectionLabel,
+  formatVirginLandLabel,
+} from "@/lib/budgets/survey-schema";
+import {
   formatBudgetNumber,
   formatDate,
   formatDateTime,
@@ -123,10 +128,47 @@ export default async function PresupuestoDetailPage({
                 <dd>{budget.client_email}</dd>
               </div>
             ) : null}
+            {budget.client_zone ? (
+              <div>
+                <dt className="text-muted">Zona</dt>
+                <dd>{budget.client_zone}</dd>
+              </div>
+            ) : null}
             {budget.client_address ? (
               <div>
                 <dt className="text-muted">Dirección</dt>
                 <dd>{budget.client_address}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </Card>
+
+        <Card>
+          <h2 className="font-semibold">Datos del terreno</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div>
+              <dt className="text-muted">Cantidad de personas</dt>
+              <dd>
+                {budget.people_count != null ? budget.people_count : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Terreno virgen</dt>
+              <dd>{formatVirginLandLabel(budget.is_virgin_land) ?? "—"}</dd>
+            </div>
+            {budget.is_virgin_land === true ? (
+              <div>
+                <dt className="text-muted">Conexión</dt>
+                <dd>
+                  {formatVirginConnectionLabel(budget.virgin_land_connection) ??
+                    "—"}
+                </dd>
+              </div>
+            ) : null}
+            {budget.is_virgin_land === false ? (
+              <div>
+                <dt className="text-muted">Pozo ciego actual</dt>
+                <dd>{formatCesspoolLabel(budget.has_cesspool) ?? "—"}</dd>
               </div>
             ) : null}
           </dl>

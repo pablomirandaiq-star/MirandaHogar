@@ -1,10 +1,20 @@
-import type { Appointment, AppointmentWithClientPhone } from "@/types/database";
+import type {
+  Appointment,
+  AppointmentWithClientPhone,
+  VirginLandConnection,
+} from "@/types/database";
+
+type BudgetSurveyJoin = {
+  client_phone: string | null;
+  client_zone: string | null;
+  people_count: number | null;
+  is_virgin_land: boolean | null;
+  virgin_land_connection: VirginLandConnection | null;
+  has_cesspool: boolean | null;
+};
 
 type AppointmentJoin = Appointment & {
-  budgets?:
-    | { client_phone: string | null }
-    | { client_phone: string | null }[]
-    | null;
+  budgets?: BudgetSurveyJoin | BudgetSurveyJoin[] | null;
 };
 
 export function withClientPhone(
@@ -12,9 +22,7 @@ export function withClientPhone(
 ): AppointmentWithClientPhone {
   const row = appointment as AppointmentJoin;
   const related = row.budgets;
-  const phone = Array.isArray(related)
-    ? (related[0]?.client_phone ?? null)
-    : (related?.client_phone ?? null);
+  const budget = Array.isArray(related) ? (related[0] ?? null) : (related ?? null);
 
   return {
     id: row.id,
@@ -29,6 +37,14 @@ export function withClientPhone(
     notes: row.notes,
     created_at: row.created_at,
     updated_at: row.updated_at,
-    client_phone: phone,
+    client_phone: budget?.client_phone ?? null,
+    client_zone: budget?.client_zone ?? null,
+    people_count: budget?.people_count ?? null,
+    is_virgin_land: budget?.is_virgin_land ?? null,
+    virgin_land_connection: budget?.virgin_land_connection ?? null,
+    has_cesspool: budget?.has_cesspool ?? null,
   };
 }
+
+export const BUDGET_SURVEY_SELECT =
+  "client_phone, client_zone, people_count, is_virgin_land, virgin_land_connection, has_cesspool";

@@ -11,6 +11,8 @@ export type BudgetMessageItem = {
 export type BudgetMessageInput = {
   number: number;
   client_name: string;
+  client_zone?: string | null;
+  people_count?: number | null;
   created_at: string;
   valid_until: string | null;
   discount: number;
@@ -26,6 +28,12 @@ export function buildBudgetWhatsAppMessage(input: BudgetMessageInput): string {
   const lines: string[] = [];
   lines.push(`*Miranda Hogar* - Presupuesto ${formatBudgetNumber(input.number)}`);
   lines.push(`Cliente: ${input.client_name}`);
+  if (input.client_zone?.trim()) {
+    lines.push(`Zona: ${input.client_zone.trim()}`);
+  }
+  if (input.people_count != null && Number(input.people_count) > 0) {
+    lines.push(`Personas: ${input.people_count}`);
+  }
   lines.push(
     `Fecha: ${formatDate(input.created_at)}${
       input.valid_until ? `  Válido hasta: ${formatDate(input.valid_until)}` : ""
@@ -81,6 +89,7 @@ export function matchesBudgetSearch(
     title: string;
     number: number;
     client_phone: string | null;
+    client_zone?: string | null;
   },
   query: string,
 ): boolean {
@@ -88,6 +97,7 @@ export function matchesBudgetSearch(
   if (!q) return true;
   if (budget.client_name.toLowerCase().includes(q)) return true;
   if (budget.title.toLowerCase().includes(q)) return true;
+  if (budget.client_zone?.toLowerCase().includes(q)) return true;
   if (String(budget.number).includes(q.replace(/\D/g, "") || q)) return true;
   if (formatBudgetNumber(budget.number).toLowerCase().includes(q)) return true;
   return phoneMatchesSearch(budget.client_phone, query);

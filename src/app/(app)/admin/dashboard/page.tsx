@@ -6,7 +6,10 @@ import { PeriodFilter } from "@/components/filters/period-filter";
 import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/skeleton";
-import { withClientPhone } from "@/lib/appointments/phone";
+import {
+  BUDGET_SURVEY_SELECT,
+  withClientPhone,
+} from "@/lib/appointments/phone";
 import { requireUser } from "@/lib/auth/session";
 import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
@@ -75,7 +78,7 @@ async function AdminDashboardContent({
     (() => {
       let query = supabase
         .from("appointments")
-        .select("*, budgets(client_phone)")
+        .select(`*, budgets(${BUDGET_SURVEY_SELECT})`)
         .eq("status", "agendada")
         .gte("starts_at", new Date().toISOString())
         .order("starts_at", { ascending: true })

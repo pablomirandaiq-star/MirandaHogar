@@ -31,6 +31,7 @@ Migraciones actuales:
 1. `20261202235318_initial_schema.sql` — esquema base
 2. `20261203010000_products.sql` — productos, costos y vínculo con presupuestos
 3. `20261203120000_budget_shares.sql` — registro de compartidos por WhatsApp (`budget_shares` + enum `share_channel`)
+4. `20261203140000_budget_client_survey.sql` — zona, personas, terreno virgen / conexión / pozo ciego en `budgets`
 
 No edites migraciones ya aplicadas: creá una nueva con timestamp posterior.
 

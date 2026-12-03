@@ -7,7 +7,10 @@ import { AppointmentStatusBadge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/session";
-import { withClientPhone } from "@/lib/appointments/phone";
+import {
+  BUDGET_SURVEY_SELECT,
+  withClientPhone,
+} from "@/lib/appointments/phone";
 import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { createClient } from "@/lib/supabase/server";
@@ -60,7 +63,7 @@ async function DashboardContent({
     }),
     supabase
       .from("appointments")
-      .select("*, budgets(client_phone)")
+      .select(`*, budgets(${BUDGET_SURVEY_SELECT})`)
       .eq("seller_id", session.id)
       .eq("status", "agendada")
       .gte("starts_at", new Date().toISOString())

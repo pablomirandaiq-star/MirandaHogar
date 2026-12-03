@@ -57,6 +57,7 @@ async function BudgetList({
   });
   const status = params.estado as BudgetStatus | undefined;
   const query = params.q?.trim() ?? "";
+  const zone = params.zona?.trim() ?? "";
   const supabase = await createClient();
 
   let request = supabase
@@ -70,6 +71,10 @@ async function BudgetList({
 
   if (status) {
     request = request.eq("status", status);
+  }
+
+  if (zone) {
+    request = request.ilike("client_zone", `%${zone}%`);
   }
 
   if (session.profile.role !== "administrador") {
@@ -110,6 +115,7 @@ async function BudgetList({
       budgets={data}
       initialQuery={query}
       initialStatus={status ?? ""}
+      initialZone={zone}
     />
   );
 }

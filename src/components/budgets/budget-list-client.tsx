@@ -16,27 +16,41 @@ export function BudgetListClient({
   budgets,
   initialQuery,
   initialStatus,
+  initialZone,
 }: {
   budgets: Budget[];
   initialQuery: string;
   initialStatus: string;
+  initialZone: string;
 }) {
   const [shareBudgetId, setShareBudgetId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
-    return budgets.filter((budget) =>
-      matchesBudgetSearch(budget, initialQuery),
-    );
-  }, [budgets, initialQuery]);
+    const zoneFilter = initialZone.trim().toLowerCase();
+    return budgets.filter((budget) => {
+      if (zoneFilter) {
+        if (!(budget.client_zone ?? "").toLowerCase().includes(zoneFilter)) {
+          return false;
+        }
+      }
+      return matchesBudgetSearch(budget, initialQuery);
+    });
+  }, [budgets, initialQuery, initialZone]);
 
   return (
     <div className="space-y-3">
-      <form className="flex flex-col gap-2 sm:flex-row">
+      <form className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <input
           name="q"
           defaultValue={initialQuery}
-          placeholder="Buscar por cliente, teléfono, título o número"
-          className="w-full rounded-xl border border-border px-3 py-2.5 text-sm"
+          placeholder="Buscar por cliente, teléfono, zona, título o número"
+          className="w-full rounded-xl border border-border px-3 py-2.5 text-sm sm:min-w-[240px] sm:flex-1"
+        />
+        <input
+          name="zona"
+          defaultValue={initialZone}
+          placeholder="Filtrar por zona"
+          className="w-full rounded-xl border border-border px-3 py-2.5 text-sm sm:w-48"
         />
         <select
           name="estado"
@@ -71,6 +85,7 @@ export function BudgetListClient({
                   <th className="px-4 py-3 text-left font-medium">Número</th>
                   <th className="px-4 py-3 text-left font-medium">Cliente</th>
                   <th className="px-4 py-3 text-left font-medium">Teléfono</th>
+                  <th className="px-4 py-3 text-left font-medium">Zona</th>
                   <th className="px-4 py-3 text-left font-medium">Título</th>
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
                   <th className="px-4 py-3 text-left font-medium">Total</th>
@@ -96,6 +111,15 @@ export function BudgetListClient({
                         onShare={() => setShareBudgetId(budget.id)}
                         compact
                       />
+                    </td>
+                    <td className="px-4 py-3">
+                      {budget.client_zone ? (
+                        <span className="inline-flex rounded-lg bg-celeste-claro px-2 py-0.5 text-xs font-medium text-celeste">
+                          {budget.client_zone}
+                        </span>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">{budget.title}</td>
                     <td className="px-4 py-3">
@@ -146,6 +170,11 @@ export function BudgetListClient({
                         compact
                       />
                     </div>
+                    {budget.client_zone ? (
+                      <span className="mt-2 inline-flex rounded-lg bg-celeste-claro px-2 py-0.5 text-xs font-medium text-celeste">
+                        {budget.client_zone}
+                      </span>
+                    ) : null}
                     <p className="mt-1 text-sm text-muted">{budget.title}</p>
                   </div>
                   <BudgetStatusBadge status={budget.status as BudgetStatus} />
