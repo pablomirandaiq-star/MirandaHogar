@@ -1,5 +1,8 @@
 -- Miranda Hogar bootstrap: schema + primer admin
 -- Pegá TODO este archivo en Supabase → SQL Editor → Run
+--
+-- IMPORTANTE: ejecutá el archivo completo de una sola vez.
+-- Si falló un intento anterior a mitad de camino, volvé a pegar TODO este archivo.
 
 -- Miranda Hogar: esquema inicial (enums, tablas, RLS, RPC)
 
@@ -47,6 +50,35 @@ begin
   return new;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- profiles (ANTES de helpers LANGUAGE sql: Postgres valida relaciones al CREATE)
+-- ---------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  username text not null,
+  full_name text not null,
+  role public.user_role not null default 'vendedor',
+  is_active boolean not null default true,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  constraint profiles_username_format check (
+    username = lower(username)
+    and username !~ '\s'
+    and char_length(username) between 3 and 40
+    and username ~ '^[a-z0-9._-]+$'
+  ),
+  constraint profiles_username_unique unique (username)
+);
+
+create index if not exists profiles_role_idx on public.profiles (role);
+create index if not exists profiles_is_active_idx on public.profiles (is_active);
+
+drop trigger if exists profiles_set_updated_at on public.profiles;
+create trigger profiles_set_updated_at
+before update on public.profiles
+for each row
+execute function public.set_updated_at();
 
 -- ---------------------------------------------------------------------------
 -- Helper functions (SECURITY DEFINER, schema privado)
@@ -106,35 +138,6 @@ grant execute on function private.is_admin() to authenticated;
 grant execute on function private.current_role() to authenticated;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.current_role() to authenticated;
-
--- ---------------------------------------------------------------------------
--- profiles
--- ---------------------------------------------------------------------------
-create table if not exists public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
-  username text not null,
-  full_name text not null,
-  role public.user_role not null default 'vendedor',
-  is_active boolean not null default true,
-  created_at timestamptz not null default timezone('utc', now()),
-  updated_at timestamptz not null default timezone('utc', now()),
-  constraint profiles_username_format check (
-    username = lower(username)
-    and username !~ '\s'
-    and char_length(username) between 3 and 40
-    and username ~ '^[a-z0-9._-]+$'
-  ),
-  constraint profiles_username_unique unique (username)
-);
-
-create index if not exists profiles_role_idx on public.profiles (role);
-create index if not exists profiles_is_active_idx on public.profiles (is_active);
-
-drop trigger if exists profiles_set_updated_at on public.profiles;
-create trigger profiles_set_updated_at
-before update on public.profiles
-for each row
-execute function public.set_updated_at();
 
 create or replace function public.profiles_guard_sensitive_fields()
 returns trigger
