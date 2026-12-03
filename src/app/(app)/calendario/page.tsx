@@ -8,23 +8,79 @@ import {
   withClientPhone,
 } from "@/lib/appointments/phone";
 import { requireUser } from "@/lib/auth/session";
-import { periodTarget, resolvePeriod } from "@/lib/periods";
+import {
+  APP_TIME_ZONE,
+  periodTarget,
+  resolvePeriod,
+  zonedDateKey,
+} from "@/lib/periods";
+import { requestTime } from "@/lib/request-time";
 import { createClient } from "@/lib/supabase/server";
 import type { AppointmentKind } from "@/types/database";
 
-export default async function CalendarioPage({
+export default function CalendarioPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
+        <p className="mt-1 text-sm text-muted">
+          Entrevistas e instalaciones en vistas mes, semana y día.
+        </p>
+      </div>
+
+      <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+        <CalendarioFilters />
+      </Suspense>
+
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <CalendarioContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function CalendarioFilters() {
+  const session = await requireUser();
+  const supabase = await createClient();
+  const sellersResult =
+    session.profile.role === "administrador"
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .eq("role", "vendedor")
+          .order("full_name")
+      : { data: [] as Array<{ id: string; full_name: string }> };
+
+  return (
+    <PeriodFilter
+      showSellerFilter={session.profile.role === "administrador"}
+      sellers={sellersResult.data ?? []}
+      showAppointmentKindFilter
+    />
+  );
+}
+
+async function CalendarioContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await requireUser();
+  const now = await requestTime();
   const params = await searchParams;
-  const period = resolvePeriod({
-    periodo: params.periodo ?? "proximos_14",
-    desde: params.desde,
-    hasta: params.hasta,
-    mes: params.mes,
-  });
+  const period = resolvePeriod(
+    {
+      periodo: params.periodo ?? "proximos_14",
+      desde: params.desde,
+      hasta: params.hasta,
+      mes: params.mes,
+    },
+    now,
+  );
   const tipo = params.tipo as AppointmentKind | "todos" | undefined;
 
   const supabase = await createClient();
@@ -52,45 +108,21 @@ export default async function CalendarioPage({
     request = request.eq("seller_id", params.vendedor);
   }
 
-  const [{ data: appointments, error }, sellersResult] = await Promise.all([
-    request,
-    session.profile.role === "administrador"
-      ? supabase
-          .from("profiles")
-          .select("id, full_name")
-          .eq("role", "vendedor")
-          .order("full_name")
-      : Promise.resolve({
-          data: [] as Array<{ id: string; full_name: string }>,
-        }),
-  ]);
-
+  const { data: appointments, error } = await request;
   const withPhone = (appointments ?? []).map((row) => withClientPhone(row));
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
-        <p className="mt-1 text-sm text-muted">
-          Entrevistas e instalaciones en vistas mes, semana y día.
-        </p>
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        {error.message}
       </div>
+    );
+  }
 
-      <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-        <PeriodFilter
-          showSellerFilter={session.profile.role === "administrador"}
-          sellers={sellersResult.data ?? []}
-          showAppointmentKindFilter
-        />
-      </Suspense>
-
-      {error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          {error.message}
-        </div>
-      ) : (
-        <CalendarView appointments={withPhone} />
-      )}
-    </div>
+  return (
+    <CalendarView
+      appointments={withPhone}
+      initialAnchor={zonedDateKey(now, APP_TIME_ZONE)}
+    />
   );
 }

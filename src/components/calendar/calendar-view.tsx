@@ -55,11 +55,14 @@ function monthMatrix(monthKey: string): string[][] {
 
 export function CalendarView({
   appointments,
+  initialAnchor,
 }: {
   appointments: AppointmentWithClientPhone[];
+  /** Fecha ancla del request (YYYY-MM-DD); evita `new Date()` en el prerender. */
+  initialAnchor: string;
 }) {
   const [mode, setMode] = useState<ViewMode>("mes");
-  const [anchor, setAnchor] = useState(zonedDateKey(new Date(), APP_TIME_ZONE));
+  const [anchor, setAnchor] = useState(initialAnchor);
   const [selected, setSelected] = useState<AppointmentWithClientPhone | null>(
     null,
   );
