@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   LayoutDashboard,
+  Package,
   Users,
 } from "lucide-react";
 
@@ -26,12 +27,14 @@ export function AppNav({ role }: { role: UserRole }) {
     ? [
         { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
         { href: "/presupuestos", label: "Presupuestos", icon: ClipboardList },
+        { href: "/productos", label: "Productos", icon: Package },
         { href: "/calendario", label: "Calendario", icon: CalendarDays },
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
       ]
     : [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
         { href: "/presupuestos", label: "Presupuestos", icon: ClipboardList },
+        { href: "/productos", label: "Productos", icon: Package },
         { href: "/calendario", label: "Calendario", icon: CalendarDays },
       ];
 
