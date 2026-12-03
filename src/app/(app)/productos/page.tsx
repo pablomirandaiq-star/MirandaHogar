@@ -41,8 +41,6 @@ async function ProductosContent() {
   const isAdmin = session.profile.role === "administrador";
   const supabase = await createClient();
 
-  let catalog: ProductCatalogItem[] = [];
-
   if (isAdmin) {
     const { data: products, error } = await supabase
       .from("products")
@@ -50,7 +48,20 @@ async function ProductosContent() {
       .order("name");
 
     if (error) {
-      return <ProductsSchemaError message={error.message} />;
+      if (isMissingProductsTable(error.message)) {
+        return (
+          <ProductsManager
+            products={[]}
+            role={session.profile.role}
+            schemaReady={false}
+          />
+        );
+      }
+      return (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          {error.message}
+        </div>
+      );
     }
 
     const { data: costs } = await supabase
@@ -61,61 +72,62 @@ async function ProductosContent() {
       (costs ?? []).map((row) => [row.product_id, Number(row.cost_price)]),
     );
 
-    catalog = (products ?? []).map((product: Product) => ({
-      ...product,
-      cost_price: costMap.get(product.id) ?? 0,
-    }));
-  } else {
-    // Vendedor: solo productos activos, sin join a product_costs
-    const { data: products, error } = await supabase
-      .from("products")
-      .select(
-        "id, name, sku, description, unit, sale_price, is_active, created_at, updated_at",
-      )
-      .eq("is_active", true)
-      .order("name");
+    const catalog: ProductCatalogItem[] = (products ?? []).map(
+      (product: Product) => ({
+        ...product,
+        cost_price: costMap.get(product.id) ?? 0,
+      }),
+    );
 
-    if (error) {
-      return <ProductsSchemaError message={error.message} />;
-    }
-
-    catalog = products ?? [];
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-muted">
+          Catálogo con precios de compra, venta y margen.
+        </p>
+        <ProductsManager
+          products={catalog}
+          role={session.profile.role}
+          schemaReady
+        />
+      </div>
+    );
   }
 
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted">
-        {isAdmin
-          ? "Catálogo con precios de compra, venta y margen."
-          : "Catálogo de productos activos con precio de venta."}
-      </p>
-      <ProductsManager products={catalog} role={session.profile.role} />
-    </div>
-  );
-}
+  const { data: products, error } = await supabase
+    .from("products")
+    .select(
+      "id, name, sku, description, unit, sale_price, is_active, created_at, updated_at",
+    )
+    .eq("is_active", true)
+    .order("name");
 
-function ProductsSchemaError({ message }: { message: string }) {
-  if (isMissingProductsTable(message)) {
+  if (error) {
+    if (isMissingProductsTable(error.message)) {
+      return (
+        <ProductsManager
+          products={[]}
+          role={session.profile.role}
+          schemaReady={false}
+        />
+      );
+    }
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-        <p className="font-medium">Falta aplicar la migración de productos.</p>
-        <p className="mt-2">
-          Pegá y ejecutá en el SQL Editor de Supabase el archivo{" "}
-          <code className="rounded bg-white/70 px-1">
-            supabase/migrations/20261203010000_products.sql
-          </code>
-          .
-        </p>
-        <p className="mt-2 break-all text-xs">
-          https://raw.githubusercontent.com/pablomirandaiq-star/MirandaHogar/prueba/supabase/migrations/20261203010000_products.sql
-        </p>
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        {error.message}
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-      {message}
+    <div className="space-y-2">
+      <p className="text-sm text-muted">
+        Catálogo de productos activos con precio de venta.
+      </p>
+      <ProductsManager
+        products={products ?? []}
+        role={session.profile.role}
+        schemaReady
+      />
     </div>
   );
 }

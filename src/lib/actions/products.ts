@@ -79,6 +79,11 @@ export async function createProductAction(
     .single();
 
   if (error || !product) {
+    if (error?.code === "PGRST205" || error?.message?.includes("schema cache")) {
+      return fail(
+        "Falta crear las tablas de productos. Aplicá supabase/APPLY_PRODUCTS.sql en el SQL Editor de Supabase.",
+      );
+    }
     return fail(error?.message ?? "No se pudo crear el producto.");
   }
 
@@ -93,6 +98,7 @@ export async function createProductAction(
   }
 
   revalidatePath("/productos");
+  revalidatePath("/presupuestos/nuevo");
   return ok(undefined, "Producto creado.");
 }
 
@@ -151,6 +157,7 @@ export async function updateProductAction(
   }
 
   revalidatePath("/productos");
+  revalidatePath("/presupuestos/nuevo");
   return ok(undefined, "Producto actualizado.");
 }
 
@@ -180,4 +187,105 @@ export async function setProductActiveAction(
     undefined,
     isActive ? "Producto activado." : "Producto desactivado.",
   );
+}
+
+const DEMO_PRODUCTS = [
+  {
+    name: "Placard 2 puertas",
+    sku: "PLA-2P",
+    description: "Placard melamina 2 puertas",
+    unit: "unidad",
+    sale_price: 450000,
+    cost_price: 280000,
+  },
+  {
+    name: "Mesa ratona",
+    sku: "MES-RAT",
+    description: "Mesa ratona living",
+    unit: "unidad",
+    sale_price: 120000,
+    cost_price: 70000,
+  },
+  {
+    name: "Silla comedor",
+    sku: "SIL-COM",
+    description: "Silla tapizada comedor",
+    unit: "unidad",
+    sale_price: 65000,
+    cost_price: 35000,
+  },
+  {
+    name: "Cortina blackout",
+    sku: "COR-BLK",
+    description: "Cortina blackout por paño",
+    unit: "unidad",
+    sale_price: 85000,
+    cost_price: 45000,
+  },
+  {
+    name: "Instalación estándar",
+    sku: "INS-STD",
+    description: "Mano de obra instalación",
+    unit: "servicio",
+    sale_price: 50000,
+    cost_price: 20000,
+  },
+] as const;
+
+/** Carga 5 productos de ejemplo (admin). Requiere tablas ya creadas. */
+export async function seedDemoProductsAction(): Promise<ActionResult> {
+  await assertAdmin();
+  const supabase = await createClient();
+
+  const { count, error: countError } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true });
+
+  if (countError) {
+    if (
+      countError.code === "PGRST205" ||
+      countError.message.includes("schema cache")
+    ) {
+      return fail(
+        "Todavía no existen las tablas. Aplicá supabase/APPLY_PRODUCTS.sql en Supabase SQL Editor y volvé a intentar.",
+      );
+    }
+    return fail(countError.message);
+  }
+
+  if ((count ?? 0) > 0) {
+    return fail("Ya hay productos cargados. Usá «Nuevo producto» para agregar más.");
+  }
+
+  for (const demo of DEMO_PRODUCTS) {
+    const { data: product, error } = await supabase
+      .from("products")
+      .insert({
+        name: demo.name,
+        sku: demo.sku,
+        description: demo.description,
+        unit: demo.unit,
+        sale_price: demo.sale_price,
+        is_active: true,
+      })
+      .select("id")
+      .single();
+
+    if (error || !product) {
+      return fail(error?.message ?? "No se pudieron cargar los productos demo.");
+    }
+
+    const { error: costError } = await supabase.from("product_costs").insert({
+      product_id: product.id,
+      cost_price: demo.cost_price,
+    });
+
+    if (costError) {
+      return fail(costError.message);
+    }
+  }
+
+  revalidatePath("/productos");
+  revalidatePath("/presupuestos/nuevo");
+  return ok(undefined, "Se cargaron 5 productos de ejemplo.");
 }

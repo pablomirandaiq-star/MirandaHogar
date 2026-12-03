@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
+import { PackagePlus, Sparkles } from "lucide-react";
 
 import {
   createProductAction,
+  seedDemoProductsAction,
   setProductActiveAction,
   updateProductAction,
 } from "@/lib/actions/products";
@@ -21,9 +23,11 @@ type FilterMode = "activos" | "inactivos" | "todos";
 export function ProductsManager({
   products,
   role,
+  schemaReady = true,
 }: {
   products: ProductCatalogItem[];
   role: UserRole;
+  schemaReady?: boolean;
 }) {
   const isAdmin = role === "administrador";
   const [query, setQuery] = useState("");
@@ -31,6 +35,8 @@ export function ProductsManager({
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ProductCatalogItem | null>(null);
   const [pendingToggle, startToggle] = useTransition();
+  const [seedState, setSeedState] = useState<ActionResult | null>(null);
+  const [seedPending, startSeed] = useTransition();
 
   const [createState, createAction, createPending] = useActionState(
     async (prev: ActionResult | null, formData: FormData) => {
@@ -72,6 +78,48 @@ export function ProductsManager({
     setEditorOpen(true);
   }
 
+  if (!schemaReady) {
+    return (
+      <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+        <h2 className="text-lg font-semibold">Falta armar las tablas</h2>
+        <p>
+          Todavía no existen <code>products</code>, <code>product_costs</code> ni
+          los permisos RLS. Un botón de la app no puede crear tablas en
+          Postgres: hay que correr el SQL una vez.
+        </p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            Abrí el SQL Editor:{" "}
+            <a
+              className="underline"
+              href="https://supabase.com/dashboard/project/mwemsaforlkpgtlkjmbw/sql/new"
+              target="_blank"
+              rel="noreferrer"
+            >
+              proyecto mwemsaforlkpgtlkjmbw
+            </a>
+          </li>
+          <li>
+            Copiá TODO este archivo:{" "}
+            <a
+              className="underline break-all"
+              href="https://raw.githubusercontent.com/pablomirandaiq-star/MirandaHogar/prueba/supabase/APPLY_PRODUCTS.sql"
+              target="_blank"
+              rel="noreferrer"
+            >
+              APPLY_PRODUCTS.sql
+            </a>
+          </li>
+          <li>Pegá → Run → Success</li>
+          <li>Recargá esta página</li>
+        </ol>
+        <p className="text-xs text-amber-900/80">
+          Ese script crea tablas, RLS y 5 productos de ejemplo.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -104,22 +152,74 @@ export function ProductsManager({
           ) : null}
         </div>
         {isAdmin ? (
-          <Button type="button" onClick={openCreate}>
-            Nuevo producto
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {products.length === 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={seedPending}
+                onClick={() =>
+                  startSeed(async () => {
+                    setSeedState(await seedDemoProductsAction());
+                  })
+                }
+              >
+                <Sparkles className="h-4 w-4" />
+                {seedPending ? "Cargando…" : "Cargar 5 de ejemplo"}
+              </Button>
+            ) : null}
+            <Button type="button" onClick={openCreate}>
+              <PackagePlus className="h-4 w-4" />
+              Nuevo producto
+            </Button>
+          </div>
         ) : null}
       </div>
 
-      {filtered.length === 0 ? (
+      {seedState && !seedState.ok ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          {seedState.error}
+        </div>
+      ) : null}
+      {seedState?.ok ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {seedState.message}
+        </div>
+      ) : null}
+
+      {isAdmin && products.length === 0 ? (
+        <section className="rounded-2xl border border-border bg-white p-4 sm:p-5">
+          <h2 className="text-lg font-semibold">Crear primer producto</h2>
+          <p className="mt-1 text-sm text-muted">
+            Completá nombre, precio de compra y precio de venta.
+          </p>
+          <div className="mt-4">
+            <ProductForm
+              key="inline-create"
+              product={null}
+              formAction={createAction}
+              state={createState}
+              pending={createPending}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {filtered.length === 0 && products.length > 0 ? (
+        <EmptyState
+          title="Sin resultados"
+          description="Probá otro filtro o búsqueda."
+        />
+      ) : null}
+
+      {filtered.length === 0 && products.length === 0 && !isAdmin ? (
         <EmptyState
           title="Sin productos"
-          description={
-            isAdmin
-              ? "Creá el primero con el botón Nuevo producto."
-              : "Todavía no hay productos activos en el catálogo."
-          }
+          description="Todavía no hay productos activos en el catálogo."
         />
-      ) : (
+      ) : null}
+
+      {filtered.length > 0 ? (
         <div className="overflow-x-auto rounded-2xl border border-border bg-white">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-border bg-slate-50 text-xs uppercase tracking-wide text-muted">
@@ -210,7 +310,7 @@ export function ProductsManager({
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
 
       {isAdmin ? (
         <Modal
@@ -357,8 +457,12 @@ function ProductForm({
         />
         <Label htmlFor="is_active">Producto activo</Label>
       </div>
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Guardando…" : product ? "Guardar cambios" : "Crear producto"}
+      <Button type="submit" disabled={pending} className="w-full" size="lg">
+        {pending
+          ? "Guardando…"
+          : product
+            ? "Guardar cambios"
+            : "Crear producto"}
       </Button>
     </form>
   );
