@@ -29,11 +29,18 @@ export default async function EditarPresupuestoPage({
     );
   }
 
-  const { data: items } = await supabase
-    .from("budget_items")
-    .select("*")
-    .eq("budget_id", id)
-    .order("position");
+  const [{ data: items }, { data: products }] = await Promise.all([
+    supabase
+      .from("budget_items")
+      .select("*")
+      .eq("budget_id", id)
+      .order("position"),
+    supabase
+      .from("products")
+      .select("id, name, sku, sale_price, unit")
+      .eq("is_active", true)
+      .order("name"),
+  ]);
 
   const action = updateBudgetAction.bind(null, id);
 
@@ -49,6 +56,7 @@ export default async function EditarPresupuestoPage({
         action={action}
         initialBudget={budget}
         initialItems={items ?? []}
+        products={products ?? []}
         submitLabel="Guardar cambios"
       />
     </div>

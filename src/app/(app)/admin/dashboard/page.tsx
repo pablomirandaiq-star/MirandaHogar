@@ -6,6 +6,7 @@ import { EmptyState, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/session";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
+import { sumApprovedBudgetMargin } from "@/lib/products/margin";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AdminDashboardPage({
@@ -75,6 +76,40 @@ async function AdminDashboardContent({
     );
   }
 
+  let approvedQuery = supabase
+    .from("budgets")
+    .select(
+      "id, budget_items(quantity, unit_price, budget_item_costs(unit_cost))",
+    )
+    .eq("status", "aprobado")
+    .gte("created_at", period.from)
+    .lt("created_at", period.to);
+
+  if (params.vendedor) {
+    approvedQuery = approvedQuery.eq("seller_id", params.vendedor);
+  }
+
+  const { data: approvedBudgets } = await approvedQuery;
+
+  const marginLines =
+    approvedBudgets?.flatMap((budget) =>
+      (budget.budget_items ?? []).map((item) => {
+        const costRow = Array.isArray(item.budget_item_costs)
+          ? item.budget_item_costs[0]
+          : item.budget_item_costs;
+        return {
+          quantity: Number(item.quantity),
+          unit_price: Number(item.unit_price),
+          unit_cost:
+            costRow && typeof costRow === "object" && "unit_cost" in costRow
+              ? Number(costRow.unit_cost)
+              : null,
+        };
+      }),
+    ) ?? [];
+
+  const approvedMargin = sumApprovedBudgetMargin(marginLines);
+
   const rows = metrics ?? [];
   const totals = rows.reduce(
     (acc, row) => {
@@ -120,6 +155,19 @@ async function AdminDashboardContent({
           highlight
         />
         <MetricCard label="Citas agendadas" value={String(totals.citas)} />
+        <MetricCard
+          label="Margen estimado (aprobados)"
+          value={formatMoney(approvedMargin.margin)}
+          highlight
+        />
+        <MetricCard
+          label="Margen % (aprobados)"
+          value={
+            approvedMargin.percent === null
+              ? "—"
+              : formatPercent(approvedMargin.percent)
+          }
+        />
       </div>
 
       {rows.length === 0 ? (

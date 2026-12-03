@@ -10,6 +10,11 @@ import { createClient } from "@/lib/supabase/server";
 import type { BudgetStatus } from "@/types/database";
 
 const itemSchema = z.object({
+  product_id: z.preprocess(
+    (value) =>
+      value === "" || value === undefined || value === null ? null : value,
+    z.string().uuid().nullable(),
+  ),
   description: z.string().trim().min(1, "Cada ítem necesita descripción."),
   quantity: z.coerce.number().positive("Cantidad inválida."),
   unit_price: z.coerce.number().min(0, "Precio inválido."),
@@ -98,6 +103,7 @@ export async function createBudgetAction(
   const { error: itemsError } = await supabase.from("budget_items").insert(
     payload.items.map((item, index) => ({
       budget_id: budget.id,
+      product_id: item.product_id,
       description: item.description,
       quantity: item.quantity,
       unit_price: item.unit_price,
@@ -112,6 +118,7 @@ export async function createBudgetAction(
 
   revalidatePath("/presupuestos");
   revalidatePath("/dashboard");
+  revalidatePath("/productos");
   redirect(`/presupuestos/${budget.id}`);
 }
 
@@ -169,6 +176,7 @@ export async function updateBudgetAction(
   const { error: itemsError } = await supabase.from("budget_items").insert(
     payload.items.map((item, index) => ({
       budget_id: budgetId,
+      product_id: item.product_id,
       description: item.description,
       quantity: item.quantity,
       unit_price: item.unit_price,
@@ -182,6 +190,7 @@ export async function updateBudgetAction(
 
   revalidatePath("/presupuestos");
   revalidatePath(`/presupuestos/${budgetId}`);
+  revalidatePath("/productos");
   redirect(`/presupuestos/${budgetId}`);
 }
 
