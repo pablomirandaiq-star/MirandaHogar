@@ -15,6 +15,7 @@ export type BudgetStatus =
   | "cancelado";
 export type AppointmentStatus = "agendada" | "completada" | "cancelada";
 export type ShareChannel = "whatsapp" | "whatsapp_business" | "otro";
+export type VirginLandConnection = "con_conexion" | "sin_conexion";
 
 export type Database = {
   public: {
@@ -58,6 +59,11 @@ export type Database = {
           client_phone: string | null;
           client_email: string | null;
           client_address: string | null;
+          client_zone: string | null;
+          people_count: number | null;
+          is_virgin_land: boolean | null;
+          virgin_land_connection: VirginLandConnection | null;
+          has_cesspool: boolean | null;
           title: string;
           description: string | null;
           status: BudgetStatus;
@@ -77,6 +83,11 @@ export type Database = {
           client_phone?: string | null;
           client_email?: string | null;
           client_address?: string | null;
+          client_zone?: string | null;
+          people_count?: number | null;
+          is_virgin_land?: boolean | null;
+          virgin_land_connection?: VirginLandConnection | null;
+          has_cesspool?: boolean | null;
           title: string;
           description?: string | null;
           status?: BudgetStatus;
@@ -96,6 +107,11 @@ export type Database = {
           client_phone?: string | null;
           client_email?: string | null;
           client_address?: string | null;
+          client_zone?: string | null;
+          people_count?: number | null;
+          is_virgin_land?: boolean | null;
+          virgin_land_connection?: VirginLandConnection | null;
+          has_cesspool?: boolean | null;
           title?: string;
           description?: string | null;
           status?: BudgetStatus;
@@ -439,4 +455,9 @@ export type ProductCatalogItem = Product & {
 
 export type AppointmentWithClientPhone = Appointment & {
   client_phone: string | null;
+  client_zone: string | null;
+  people_count: number | null;
+  is_virgin_land: boolean | null;
+  virgin_land_connection: VirginLandConnection | null;
+  has_cesspool: boolean | null;
 };

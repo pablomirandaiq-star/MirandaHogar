@@ -5,7 +5,12 @@ import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import {
+  parseClientSurvey,
+  type VirginLandConnection,
+} from "@/lib/budgets/survey-schema";
 import { formatMoney } from "@/lib/format";
+import { formatPhoneDisplay } from "@/lib/whatsapp";
 import type { ActionResult } from "@/lib/actions/result";
 import type {
   Budget,
@@ -71,6 +76,43 @@ export function BudgetForm({
     Record<string, string>
   >({});
 
+  const [clientName, setClientName] = useState(
+    initialBudget?.client_name ?? "",
+  );
+  const [clientPhone, setClientPhone] = useState(
+    initialBudget?.client_phone
+      ? (formatPhoneDisplay(initialBudget.client_phone) ??
+          initialBudget.client_phone)
+      : "",
+  );
+  const [clientZone, setClientZone] = useState(
+    initialBudget?.client_zone ?? "",
+  );
+  const [peopleCount, setPeopleCount] = useState(
+    initialBudget?.people_count != null
+      ? String(initialBudget.people_count)
+      : "",
+  );
+  const [isVirginLand, setIsVirginLand] = useState<boolean | null>(
+    typeof initialBudget?.is_virgin_land === "boolean"
+      ? initialBudget.is_virgin_land
+      : null,
+  );
+  const [virginConnection, setVirginConnection] =
+    useState<VirginLandConnection | "">(
+      initialBudget?.virgin_land_connection ?? "",
+    );
+  const [hasCesspool, setHasCesspool] = useState<boolean | null>(
+    typeof initialBudget?.has_cesspool === "boolean"
+      ? initialBudget.has_cesspool
+      : null,
+  );
+  const [interestProductId, setInterestProductId] = useState(
+    initialItems[0]?.product_id ?? "",
+  );
+  const [interestQuery, setInterestQuery] = useState("");
+  const [clientErrors, setClientErrors] = useState<string | null>(null);
+
   const [state, formAction, pending] = useActionState(action, null);
 
   const subtotal = useMemo(() => {
@@ -82,6 +124,17 @@ export function BudgetForm({
   }, [items]);
 
   const total = Math.max(subtotal - (Number(discount) || 0), 0);
+
+  const interestOptions = useMemo(() => {
+    const q = interestQuery.trim().toLowerCase();
+    return products.filter((product) => {
+      if (!q) return true;
+      return (
+        product.name.toLowerCase().includes(q) ||
+        (product.sku?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [products, interestQuery]);
 
   function applyProduct(index: number, productId: string) {
     if (productId === "") {
@@ -115,11 +168,84 @@ export function BudgetForm({
     );
   }
 
+  function applyInterestProduct(productId: string) {
+    setInterestProductId(productId);
+    if (!productId) return;
+    const product = products.find((entry) => entry.id === productId);
+    if (!product) return;
+
+    setItems((current) => {
+      if (current.length === 0) {
+        return [
+          {
+            key: crypto.randomUUID(),
+            product_id: product.id,
+            description: product.name,
+            quantity: "1",
+            unit_price: String(product.sale_price),
+          },
+        ];
+      }
+      const [first, ...rest] = current;
+      return [
+        {
+          ...first,
+          product_id: product.id,
+          description: product.name,
+          unit_price: String(product.sale_price),
+        },
+        ...rest,
+      ];
+    });
+  }
+
+  function setVirgin(value: boolean) {
+    setIsVirginLand(value);
+    if (value) {
+      setHasCesspool(null);
+    } else {
+      setVirginConnection("");
+    }
+  }
+
+  function validateClientBeforeSubmit(): boolean {
+    const result = parseClientSurvey({
+      client_name: clientName,
+      client_phone: clientPhone,
+      client_zone: clientZone,
+      people_count: peopleCount,
+      is_virgin_land:
+        isVirginLand === null ? undefined : isVirginLand ? "true" : "false",
+      virgin_land_connection: virginConnection || undefined,
+      has_cesspool:
+        hasCesspool === null ? undefined : hasCesspool ? "true" : "false",
+    });
+    if (!result.success) {
+      setClientErrors(result.error.issues[0]?.message ?? "Datos inválidos.");
+      return false;
+    }
+    setClientErrors(null);
+    return true;
+  }
+
   return (
-    <form action={formAction} className="space-y-6">
+    <form
+      action={formAction}
+      className="space-y-6"
+      onSubmit={(event) => {
+        if (!validateClientBeforeSubmit()) {
+          event.preventDefault();
+        }
+      }}
+    >
       {state && !state.ok ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {state.error}
+        </div>
+      ) : null}
+      {clientErrors ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          {clientErrors}
         </div>
       ) : null}
 
@@ -135,6 +261,198 @@ export function BudgetForm({
           })),
         )}
       />
+      <input type="hidden" name="client_name" value={clientName} />
+      <input type="hidden" name="client_phone" value={clientPhone} />
+      <input type="hidden" name="client_zone" value={clientZone} />
+      <input type="hidden" name="people_count" value={peopleCount} />
+      <input
+        type="hidden"
+        name="is_virgin_land"
+        value={isVirginLand === null ? "" : isVirginLand ? "true" : "false"}
+      />
+      <input
+        type="hidden"
+        name="virgin_land_connection"
+        value={isVirginLand === true ? virginConnection : ""}
+      />
+      <input
+        type="hidden"
+        name="has_cesspool"
+        value={
+          isVirginLand === false
+            ? hasCesspool === null
+              ? ""
+              : hasCesspool
+                ? "true"
+                : "false"
+            : ""
+        }
+      />
+
+      <section className="space-y-4 rounded-2xl border border-border bg-white p-4">
+        <div>
+          <h2 className="text-base font-semibold">
+            Datos del cliente y del terreno
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Relevamiento para armar el presupuesto y la visita.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="client_name_ui">Nombre</Label>
+            <Input
+              id="client_name_ui"
+              required
+              value={clientName}
+              onChange={(event) => setClientName(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="client_phone_ui">Teléfono</Label>
+            <Input
+              id="client_phone_ui"
+              required
+              value={clientPhone}
+              placeholder="11 1234-5678"
+              onChange={(event) => setClientPhone(event.target.value)}
+              onBlur={() => {
+                const formatted = formatPhoneDisplay(clientPhone);
+                if (formatted) setClientPhone(formatted);
+              }}
+            />
+          </div>
+          <div>
+            <Label htmlFor="client_zone_ui">Zona</Label>
+            <Input
+              id="client_zone_ui"
+              required
+              value={clientZone}
+              onChange={(event) => setClientZone(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="people_count_ui">Cantidad de personas</Label>
+            <Input
+              id="people_count_ui"
+              type="number"
+              min={1}
+              step={1}
+              required
+              value={peopleCount}
+              onChange={(event) => setPeopleCount(event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div>
+          <Label>¿Es terreno virgen?</Label>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                isVirginLand === true
+                  ? "border-transparent bg-brand-gradient text-white"
+                  : "border-border bg-white"
+              }`}
+              onClick={() => setVirgin(true)}
+            >
+              Sí
+            </button>
+            <button
+              type="button"
+              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                isVirginLand === false
+                  ? "border-transparent bg-brand-gradient text-white"
+                  : "border-border bg-white"
+              }`}
+              onClick={() => setVirgin(false)}
+            >
+              No
+            </button>
+          </div>
+        </div>
+
+        {isVirginLand === true ? (
+          <div>
+            <Label htmlFor="virgin_land_connection_ui">
+              ¿Con conexión o sin conexión?
+            </Label>
+            <Select
+              id="virgin_land_connection_ui"
+              value={virginConnection}
+              onChange={(event) =>
+                setVirginConnection(
+                  event.target.value as VirginLandConnection | "",
+                )
+              }
+              required
+            >
+              <option value="">Elegí una opción</option>
+              <option value="con_conexion">Con conexión</option>
+              <option value="sin_conexion">Sin conexión</option>
+            </Select>
+          </div>
+        ) : null}
+
+        {isVirginLand === false ? (
+          <div>
+            <Label>¿Actualmente tiene pozo ciego?</Label>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                  hasCesspool === true
+                    ? "border-transparent bg-brand-gradient text-white"
+                    : "border-border bg-white"
+                }`}
+                onClick={() => setHasCesspool(true)}
+              >
+                Sí
+              </button>
+              <button
+                type="button"
+                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                  hasCesspool === false
+                    ? "border-transparent bg-brand-gradient text-white"
+                    : "border-border bg-white"
+                }`}
+                onClick={() => setHasCesspool(false)}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div>
+          <Label htmlFor="interest_product">Producto de interés</Label>
+          <Input
+            className="mb-2"
+            placeholder="Buscar producto…"
+            value={interestQuery}
+            onChange={(event) => setInterestQuery(event.target.value)}
+          />
+          <Select
+            id="interest_product"
+            value={interestProductId}
+            onChange={(event) => applyInterestProduct(event.target.value)}
+          >
+            <option value="">Elegí un producto (opcional)</option>
+            {interestOptions.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name}
+                {product.sku ? ` (${product.sku})` : ""} —{" "}
+                {formatMoney(product.sale_price)}
+              </option>
+            ))}
+          </Select>
+          <p className="mt-1 text-xs text-muted">
+            Se agrega como primer ítem del presupuesto, editable abajo.
+          </p>
+        </div>
+      </section>
 
       <section className="grid gap-4 rounded-2xl border border-border bg-white p-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -153,23 +471,6 @@ export function BudgetForm({
             name="description"
             rows={3}
             defaultValue={initialBudget?.description ?? ""}
-          />
-        </div>
-        <div>
-          <Label htmlFor="client_name">Cliente</Label>
-          <Input
-            id="client_name"
-            name="client_name"
-            required
-            defaultValue={initialBudget?.client_name ?? ""}
-          />
-        </div>
-        <div>
-          <Label htmlFor="client_phone">Teléfono</Label>
-          <Input
-            id="client_phone"
-            name="client_phone"
-            defaultValue={initialBudget?.client_phone ?? ""}
           />
         </div>
         <div>

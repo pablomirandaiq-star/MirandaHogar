@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { fail, ok, type ActionResult } from "@/lib/actions/result";
+import { parseClientSurvey } from "@/lib/budgets/survey-schema";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { BudgetStatus } from "@/types/database";
@@ -20,13 +21,12 @@ const itemSchema = z.object({
   unit_price: z.coerce.number().min(0, "Precio inválido."),
 });
 
-const budgetSchema = z.object({
+const budgetCoreSchema = z.object({
   title: z.string().trim().min(2, "Ingresá un título."),
   description: z.string().trim().optional(),
-  client_name: z.string().trim().min(2, "Ingresá el cliente."),
-  client_phone: z.string().trim().optional(),
   client_email: z.preprocess(
-    (value) => (value === "" || value === undefined || value === null ? undefined : value),
+    (value) =>
+      value === "" || value === undefined || value === null ? undefined : value,
     z.string().trim().email("Email inválido.").optional(),
   ),
   client_address: z.string().trim().optional(),
@@ -49,11 +49,26 @@ function parseBudgetForm(formData: FormData) {
     items = JSON.parse(rawItems) as unknown;
   }
 
-  return budgetSchema.safeParse({
+  const survey = parseClientSurvey({
+    client_name: formData.get("client_name"),
+    client_phone: formData.get("client_phone"),
+    client_zone: formData.get("client_zone"),
+    people_count: formData.get("people_count"),
+    is_virgin_land: formData.get("is_virgin_land"),
+    virgin_land_connection: formData.get("virgin_land_connection"),
+    has_cesspool: formData.get("has_cesspool"),
+  });
+
+  if (!survey.success) {
+    return {
+      success: false as const,
+      error: survey.error,
+    };
+  }
+
+  const core = budgetCoreSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description") || undefined,
-    client_name: formData.get("client_name"),
-    client_phone: formData.get("client_phone") || undefined,
     client_email: formData.get("client_email") || undefined,
     client_address: formData.get("client_address") || undefined,
     notes: formData.get("notes") || undefined,
@@ -62,6 +77,21 @@ function parseBudgetForm(formData: FormData) {
     status: formData.get("status") || "pendiente",
     items,
   });
+
+  if (!core.success) {
+    return {
+      success: false as const,
+      error: core.error,
+    };
+  }
+
+  return {
+    success: true as const,
+    data: {
+      ...core.data,
+      ...survey.data,
+    },
+  };
 }
 
 export async function createBudgetAction(
@@ -85,9 +115,14 @@ export async function createBudgetAction(
       title: payload.title,
       description: payload.description || null,
       client_name: payload.client_name,
-      client_phone: payload.client_phone || null,
+      client_phone: payload.client_phone,
       client_email: payload.client_email || null,
       client_address: payload.client_address || null,
+      client_zone: payload.client_zone,
+      people_count: payload.people_count,
+      is_virgin_land: payload.is_virgin_land,
+      virgin_land_connection: payload.virgin_land_connection,
+      has_cesspool: payload.has_cesspool,
       notes: payload.notes || null,
       discount: payload.discount,
       valid_until: payload.valid_until || null,
@@ -157,9 +192,14 @@ export async function updateBudgetAction(
       title: payload.title,
       description: payload.description || null,
       client_name: payload.client_name,
-      client_phone: payload.client_phone || null,
+      client_phone: payload.client_phone,
       client_email: payload.client_email || null,
       client_address: payload.client_address || null,
+      client_zone: payload.client_zone,
+      people_count: payload.people_count,
+      is_virgin_land: payload.is_virgin_land,
+      virgin_land_connection: payload.virgin_land_connection,
+      has_cesspool: payload.has_cesspool,
       notes: payload.notes || null,
       discount: payload.discount,
       valid_until: payload.valid_until || null,
