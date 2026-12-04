@@ -56,6 +56,12 @@ describe("whatsapp urls", () => {
     );
   });
 
+  it("arma wa.me sin texto", () => {
+    expect(buildWhatsAppMeUrl("5491112345678", "")).toBe(
+      "https://wa.me/5491112345678",
+    );
+  });
+
   it("arma intent Business", () => {
     const url = buildWhatsAppBusinessIntentUrl("5491112345678", "Hola mundo");
     expect(url).toContain("package=com.whatsapp.w4b");

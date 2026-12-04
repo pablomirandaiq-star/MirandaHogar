@@ -121,6 +121,9 @@ export function buildWhatsAppMeUrl(
   phoneDigits: string | null,
   message: string,
 ): string {
+  if (!message.trim()) {
+    return phoneDigits ? `https://wa.me/${phoneDigits}` : "https://wa.me/";
+  }
   const text = encodeURIComponent(message);
   if (phoneDigits) {
     return `https://wa.me/${phoneDigits}?text=${text}`;
@@ -144,16 +147,21 @@ export function buildWhatsAppBusinessIntentUrl(
 export function buildWhatsAppOpenUrl(options: {
   app: WhatsAppApp;
   phoneRaw: string | null | undefined;
-  message: string;
+  message?: string;
   preferBusinessIntent?: boolean;
 }): { url: string; usedBusinessIntent: boolean; tooLong: boolean } {
   const phone = normalizePhoneToWhatsApp(options.phoneRaw);
-  const tooLong = options.message.length > WHATSAPP_TEXT_SAFE_LIMIT;
+  const rawMessage = options.message ?? "";
+  const tooLong = rawMessage.length > WHATSAPP_TEXT_SAFE_LIMIT;
   const message = tooLong
-    ? `${options.message.slice(0, WHATSAPP_TEXT_SAFE_LIMIT - 20)}…`
-    : options.message;
+    ? `${rawMessage.slice(0, WHATSAPP_TEXT_SAFE_LIMIT - 20)}…`
+    : rawMessage;
 
-  if (options.app === "whatsapp_business" && options.preferBusinessIntent) {
+  const preferBusiness =
+    options.app === "whatsapp_business" &&
+    (options.preferBusinessIntent ?? isAndroidClient());
+
+  if (preferBusiness) {
     return {
       url: buildWhatsAppBusinessIntentUrl(phone, message),
       usedBusinessIntent: true,
@@ -166,6 +174,35 @@ export function buildWhatsAppOpenUrl(options: {
     usedBusinessIntent: false,
     tooLong,
   };
+}
+
+export function isAndroidClient(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android/i.test(navigator.userAgent);
+}
+
+/**
+ * Abre el chat del cliente priorizando WhatsApp Business (Android intent;
+ * en iOS/desktop cae a wa.me y el sistema puede ofrecer Business).
+ */
+export function openClientWhatsAppBusiness(
+  phoneRaw: string | null | undefined,
+  message = "",
+): { ok: true; url: string } | { ok: false; error: string } {
+  const phone = normalizePhoneToWhatsApp(phoneRaw);
+  if (!phone) {
+    return { ok: false, error: "El cliente no tiene un teléfono válido." };
+  }
+
+  const plan = buildWhatsAppOpenUrl({
+    app: "whatsapp_business",
+    phoneRaw: phone,
+    message,
+    preferBusinessIntent: isAndroidClient(),
+  });
+
+  window.open(plan.url, "_blank", "noopener,noreferrer");
+  return { ok: true, url: plan.url };
 }
 
 export function telHref(raw: string | null | undefined): string | null {
