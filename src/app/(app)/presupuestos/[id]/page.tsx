@@ -84,7 +84,7 @@ export default async function PresupuestoDetailPage({
             {formatBudgetNumber(budget.number)}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {budget.title}
+            {budget.client_name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <BudgetStatusBadge status={budget.status} />
@@ -137,43 +137,10 @@ export default async function PresupuestoDetailPage({
                 />
               </dd>
             </div>
-            {budget.client_email ? (
-              <div>
-                <dt className="text-muted">Email</dt>
-                <dd>{budget.client_email}</dd>
-              </div>
-            ) : null}
             {budget.client_zone ? (
               <div>
                 <dt className="text-muted">Localidad</dt>
                 <dd>{budget.client_zone}</dd>
-              </div>
-            ) : null}
-            {budget.client_address ? (
-              <div>
-                <dt className="text-muted">Dirección</dt>
-                <dd>{budget.client_address}</dd>
-              </div>
-            ) : null}
-            {budget.client_cross_streets ? (
-              <div>
-                <dt className="text-muted">Entrecalles</dt>
-                <dd>{budget.client_cross_streets}</dd>
-              </div>
-            ) : null}
-            {budget.client_maps_url ? (
-              <div>
-                <dt className="text-muted">Google Maps</dt>
-                <dd>
-                  <a
-                    href={budget.client_maps_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-celeste hover:underline"
-                  >
-                    Abrir mapa
-                  </a>
-                </dd>
               </div>
             ) : null}
           </dl>
