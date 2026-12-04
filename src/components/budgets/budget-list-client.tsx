@@ -78,7 +78,7 @@ export function BudgetListClient({
         <input
           name="q"
           defaultValue={initialQuery}
-          placeholder="Buscar por cliente, teléfono, localidad, título o número"
+          placeholder="Buscar por cliente, teléfono, localidad o número"
           className="w-full rounded-xl border border-border px-3 py-2.5 text-sm sm:min-w-[240px] sm:flex-1"
         />
         <input
@@ -122,7 +122,6 @@ export function BudgetListClient({
                   <th className="px-4 py-3 text-left font-medium">Cliente</th>
                   <th className="px-4 py-3 text-left font-medium">Teléfono</th>
                   <th className="px-4 py-3 text-left font-medium">Localidad</th>
-                  <th className="px-4 py-3 text-left font-medium">Título</th>
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
                   <th className="px-4 py-3 text-left font-medium">Total</th>
                   <th className="px-4 py-3 text-left font-medium">Creado</th>
@@ -159,7 +158,6 @@ export function BudgetListClient({
                           <span className="text-muted">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">{budget.title}</td>
                       <td className="px-4 py-3">
                         <BudgetStatusBadge status={status} />
                       </td>
@@ -208,7 +206,6 @@ export function BudgetListClient({
                           {budget.client_zone}
                         </span>
                       ) : null}
-                      <p className="mt-1 text-sm text-muted">{budget.title}</p>
                     </div>
                     <BudgetStatusBadge status={status} />
                   </div>
