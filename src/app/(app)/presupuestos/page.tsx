@@ -6,6 +6,7 @@ import { PeriodFilter } from "@/components/filters/period-filter";
 import { EmptyState, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/session";
 import { periodTarget, resolvePeriod } from "@/lib/periods";
+import { requestTime } from "@/lib/request-time";
 import { createClient } from "@/lib/supabase/server";
 import type { BudgetStatus } from "@/types/database";
 
@@ -48,13 +49,17 @@ async function BudgetList({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await requireUser();
+  const now = await requestTime();
   const params = await searchParams;
-  const period = resolvePeriod({
-    periodo: params.periodo,
-    desde: params.desde,
-    hasta: params.hasta,
-    mes: params.mes,
-  });
+  const period = resolvePeriod(
+    {
+      periodo: params.periodo,
+      desde: params.desde,
+      hasta: params.hasta,
+      mes: params.mes,
+    },
+    now,
+  );
   const status = params.estado as BudgetStatus | undefined;
   const query = params.q?.trim() ?? "";
   const zone = params.zona?.trim() ?? "";

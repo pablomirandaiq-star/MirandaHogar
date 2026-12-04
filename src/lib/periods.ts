@@ -172,7 +172,7 @@ function getTimeZoneOffsetMs(date: Date, timeZone: string): number {
 
 export function resolvePeriod(
   params: PeriodSearchParams,
-  now: Date = new Date(),
+  now: Date,
 ): PeriodValue {
   const today = zonedDateKey(now);
   const preset = (PERIOD_PRESETS.includes(params.periodo as PeriodPreset)

@@ -13,15 +13,14 @@ import {
 } from "@/lib/appointments/phone";
 import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
+import { requestTime } from "@/lib/request-time";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function DashboardPage({
+export default function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  await requireUser({ role: "vendedor" });
-
   return (
     <div className="space-y-6">
       <div>
@@ -46,13 +45,17 @@ async function DashboardContent({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await requireUser({ role: "vendedor" });
+  const now = await requestTime();
   const params = await searchParams;
-  const period = resolvePeriod({
-    periodo: params.periodo,
-    desde: params.desde,
-    hasta: params.hasta,
-    mes: params.mes,
-  });
+  const period = resolvePeriod(
+    {
+      periodo: params.periodo,
+      desde: params.desde,
+      hasta: params.hasta,
+      mes: params.mes,
+    },
+    now,
+  );
   const supabase = await createClient();
 
   const [{ data: metrics }, { data: appointments }] = await Promise.all([
@@ -66,7 +69,7 @@ async function DashboardContent({
       .select(`*, budgets(${BUDGET_SURVEY_SELECT})`)
       .eq("seller_id", session.id)
       .eq("status", "agendada")
-      .gte("starts_at", new Date().toISOString())
+      .gte("starts_at", now.toISOString())
       .order("starts_at", { ascending: true })
       .limit(5),
   ]);

@@ -14,15 +14,14 @@ import { requireUser } from "@/lib/auth/session";
 import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { sumApprovedBudgetMargin } from "@/lib/products/margin";
+import { requestTime } from "@/lib/request-time";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function AdminDashboardPage({
+export default function AdminDashboardPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  await requireUser({ role: "administrador" });
-
   return (
     <div className="space-y-6">
       <div>
@@ -60,13 +59,17 @@ async function AdminDashboardContent({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   await requireUser({ role: "administrador" });
+  const now = await requestTime();
   const params = await searchParams;
-  const period = resolvePeriod({
-    periodo: params.periodo,
-    desde: params.desde,
-    hasta: params.hasta,
-    mes: params.mes,
-  });
+  const period = resolvePeriod(
+    {
+      periodo: params.periodo,
+      desde: params.desde,
+      hasta: params.hasta,
+      mes: params.mes,
+    },
+    now,
+  );
   const supabase = await createClient();
 
   const [{ data: metrics, error }, appointmentsResult] = await Promise.all([
@@ -80,7 +83,7 @@ async function AdminDashboardContent({
         .from("appointments")
         .select(`*, budgets(${BUDGET_SURVEY_SELECT})`)
         .eq("status", "agendada")
-        .gte("starts_at", new Date().toISOString())
+        .gte("starts_at", now.toISOString())
         .order("starts_at", { ascending: true })
         .limit(5);
       if (params.vendedor) {

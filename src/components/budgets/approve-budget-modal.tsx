@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { startTransition, useEffect, useState, useTransition } from "react";
 
 import {
   approveBudgetAction,
@@ -32,11 +32,10 @@ function ScheduleAppointmentBody({
 }) {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startPending] = useTransition();
   const [loaded, setLoaded] = useState(false);
 
-  const today = zonedDateKey(new Date(), APP_TIME_ZONE);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
   const [notes, setNotes] = useState("");
@@ -47,6 +46,12 @@ function ScheduleAppointmentBody({
   const [mapsUrl, setMapsUrl] = useState("");
 
   const isInterview = kind === "entrevista";
+
+  useEffect(() => {
+    startTransition(() => {
+      setDate(zonedDateKey(new Date(), APP_TIME_ZONE));
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +79,7 @@ function ScheduleAppointmentBody({
 
   function submit() {
     setError(null);
-    startTransition(async () => {
+    startPending(async () => {
       try {
         const startsAt = zonedWallTimeToUtcIso(date, `${startTime}:00`);
         let endsAt = zonedWallTimeToUtcIso(date, `${endTime}:00`);
@@ -241,7 +246,7 @@ function ScheduleAppointmentBody({
             <Button variant="secondary" onClick={onClose}>
               Cancelar
             </Button>
-            <Button onClick={submit} disabled={pending}>
+            <Button onClick={submit} disabled={pending || !date}>
               {pending
                 ? "Confirmando…"
                 : isInterview
