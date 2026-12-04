@@ -29,6 +29,28 @@ export type BudgetSharePayload = {
   phone: string | null;
   message: string;
   number_label: string;
+  sheet: {
+    number: number;
+    client_name: string;
+    client_phone: string | null;
+    client_zone: string | null;
+    people_count: number | null;
+    effluent_scope: string | null;
+    created_at: string;
+    valid_until: string | null;
+    notes: string | null;
+    discount: number;
+    additional_cost: number;
+    additional_cost_notes: string | null;
+    total: number;
+    seller_name: string;
+    items: Array<{
+      description: string;
+      quantity: number;
+      unit_price: number;
+      subtotal: number;
+    }>;
+  };
 };
 
 export async function getBudgetSharePayloadAction(
@@ -99,6 +121,28 @@ export async function getBudgetSharePayloadAction(
     phone: budget.client_phone,
     message: buildBudgetWhatsAppMessage(input),
     number_label: `P-${String(budget.number).padStart(4, "0")}`,
+    sheet: {
+      number: budget.number,
+      client_name: budget.client_name,
+      client_phone: budget.client_phone,
+      client_zone: budget.client_zone,
+      people_count: budget.people_count,
+      effluent_scope: budget.effluent_scope,
+      created_at: budget.created_at,
+      valid_until: budget.valid_until,
+      notes: budget.notes,
+      discount: Number(budget.discount),
+      additional_cost: Number(budget.additional_cost ?? 0),
+      additional_cost_notes: budget.additional_cost_notes,
+      total: Number(budget.total),
+      seller_name: seller?.full_name ?? session.profile.full_name,
+      items: input.items.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        subtotal: item.subtotal ?? item.quantity * item.unit_price,
+      })),
+    },
   });
 }
 

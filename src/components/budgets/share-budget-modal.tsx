@@ -1,122 +1,152 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Share2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { toJpeg } from "html-to-image";
+import { ImageIcon, Share2 } from "lucide-react";
 
+import {
+  BudgetQuoteSheet,
+  type BudgetQuoteSheetData,
+} from "@/components/budgets/budget-quote-sheet";
 import {
   getBudgetSharePayloadAction,
   recordBudgetShareAction,
 } from "@/lib/actions/shares";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import {
-  WHATSAPP_TEXT_SAFE_LIMIT,
-  buildWhatsAppOpenUrl,
-  type WhatsAppApp,
-} from "@/lib/whatsapp";
+import { openClientWhatsAppBusiness } from "@/lib/whatsapp";
 
-const STORAGE_KEY = "miranda.whatsapp.app";
-
-function readSavedApp(): WhatsAppApp {
-  if (typeof window === "undefined") return "whatsapp";
-  const saved = window.localStorage.getItem(STORAGE_KEY);
-  if (saved === "whatsapp" || saved === "whatsapp_business") return saved;
-  return "whatsapp";
-}
-
-function detectAndroid(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Android/i.test(navigator.userAgent);
-}
-
-function canUseWebShare(): boolean {
+function canShareFiles(): boolean {
   return (
-    typeof navigator !== "undefined" && typeof navigator.share === "function"
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function"
   );
+}
+
+async function sheetToJpegBlob(node: HTMLElement): Promise<Blob> {
+  const dataUrl = await toJpeg(node, {
+    quality: 0.95,
+    pixelRatio: 2,
+    cacheBust: true,
+    backgroundColor: "#ffffff",
+  });
+
+  const response = await fetch(dataUrl);
+  return response.blob();
 }
 
 function ShareBudgetDialogBody({
   budgetId,
-  onClose,
 }: {
   budgetId: string;
   onClose: () => void;
 }) {
+  const exportRef = useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
   const [phone, setPhone] = useState("");
-  const [app, setApp] = useState<WhatsAppApp>(readSavedApp);
-  const [loaded, setLoaded] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [loadStarted, setLoadStarted] = useState(false);
+  const [sheet, setSheet] = useState<BudgetQuoteSheetData | null>(null);
+  const [numberLabel, setNumberLabel] = useState("presupuesto");
 
-  if (!loadStarted) {
-    setLoadStarted(true);
+  useEffect(() => {
+    let cancelled = false;
     startTransition(async () => {
       const result = await getBudgetSharePayloadAction(budgetId);
+      if (cancelled) return;
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      setMessage(result.data.message);
       setPhone(result.data.phone ?? "");
-      setLoaded(true);
+      setSheet(result.data.sheet);
+      setNumberLabel(result.data.number_label);
     });
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [budgetId]);
 
-  const tooLong = message.length > WHATSAPP_TEXT_SAFE_LIMIT;
-  const android = useMemo(() => detectAndroid(), []);
-  const showIosDesktopBusinessHint = app === "whatsapp_business" && !android;
-
-  async function send() {
-    setError(null);
-    window.localStorage.setItem(STORAGE_KEY, app);
-
-    const openPlan = buildWhatsAppOpenUrl({
-      app,
-      phoneRaw: phone,
-      message,
-      preferBusinessIntent: android && app === "whatsapp_business",
-    });
-
-    await recordBudgetShareAction({
-      budget_id: budgetId,
-      channel: app,
-      phone: phone.trim() || null,
-    });
-
-    window.open(openPlan.url, "_blank", "noopener,noreferrer");
-  }
-
-  async function shareViaSystem() {
-    if (!canUseWebShare()) {
-      setError("Tu navegador no soporta compartir nativo.");
-      return;
+  async function buildFile(): Promise<File> {
+    const node = exportRef.current?.querySelector(
+      "[data-budget-quote-sheet]",
+    ) as HTMLElement | null;
+    if (!node) {
+      throw new Error("No se pudo preparar el presupuesto.");
     }
+    const blob = await sheetToJpegBlob(node);
+    return new File([blob], `${numberLabel}-Miranda-Hogar.jpg`, {
+      type: "image/jpeg",
+    });
+  }
+
+  async function shareImage() {
+    setError(null);
+    setBusy(true);
     try {
-      await navigator.share({
-        text: message,
-        title: "Presupuesto Miranda Hogar",
-      });
+      const file = await buildFile();
+      const caption = `Presupuesto ${numberLabel} — Miranda Hogar`;
+
+      if (canShareFiles() && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: caption,
+          text: caption,
+        });
+        await recordBudgetShareAction({
+          budget_id: budgetId,
+          channel: "whatsapp_business",
+          phone: phone.trim() || null,
+        });
+        return;
+      }
+
+      const url = URL.createObjectURL(file);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.name;
+      anchor.click();
+      URL.revokeObjectURL(url);
+
       await recordBudgetShareAction({
         budget_id: budgetId,
         channel: "otro",
         phone: phone.trim() || null,
       });
-    } catch {
-      // cancelado
+
+      if (phone.trim()) {
+        openClientWhatsAppBusiness(
+          phone,
+          `Hola! Te comparto el presupuesto ${numberLabel} de Miranda Hogar.`,
+        );
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo generar o compartir la imagen.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function copyMessage() {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-    } catch {
-      setError("No se pudo copiar el mensaje.");
+  async function openWhatsAppOnly() {
+    setError(null);
+    const result = openClientWhatsAppBusiness(phone);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    await recordBudgetShareAction({
+      budget_id: budgetId,
+      channel: "whatsapp_business",
+      phone: phone.trim() || null,
+    });
   }
 
   return (
@@ -127,97 +157,60 @@ function ShareBudgetDialogBody({
         </div>
       ) : null}
 
-      {pending && !loaded ? (
-        <p className="text-sm text-muted">Preparando mensaje…</p>
-      ) : (
+      {pending && !sheet ? (
+        <p className="text-sm text-muted">Preparando presupuesto…</p>
+      ) : sheet ? (
         <>
-          <div>
-            <Label htmlFor="share-message">Vista previa del mensaje</Label>
-            <Textarea
-              id="share-message"
-              rows={10}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-            />
+          <div className="rounded-2xl border border-border bg-celeste-claro/40 p-3">
+            <p className="text-sm font-medium text-foreground">
+              Se genera un JPG con membrete Miranda Hogar para enviárselo al
+              cliente.
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              En el celular elegí WhatsApp Business al compartir. En escritorio
+              se descarga la imagen y se abre el chat.
+            </p>
           </div>
 
-          <div>
-            <Label>App</Label>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                  app === "whatsapp"
-                    ? "border-transparent bg-brand-gradient text-white"
-                    : "border-border bg-white"
-                }`}
-                onClick={() => setApp("whatsapp")}
+          <div className="overflow-hidden rounded-xl border border-border bg-slate-100">
+            <div className="max-h-72 overflow-auto p-3">
+              <div
+                className="origin-top-left scale-[0.42] sm:scale-[0.48]"
+                style={{ width: 794 }}
               >
-                WhatsApp
-              </button>
-              <button
-                type="button"
-                className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                  app === "whatsapp_business"
-                    ? "border-transparent bg-brand-gradient text-white"
-                    : "border-border bg-white"
-                }`}
-                onClick={() => setApp("whatsapp_business")}
-              >
-                WhatsApp Business
-              </button>
-            </div>
-            {showIosDesktopBusinessHint ? (
-              <p className="mt-2 text-xs text-muted">
-                En iOS y escritorio no se puede forzar WhatsApp Business por
-                link. Se abrirá WhatsApp (wa.me). Usá «Más opciones» para elegir
-                la app del sistema.
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <Label htmlFor="share-phone">Teléfono del cliente</Label>
-            <Input
-              id="share-phone"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder="Opcional: si está vacío, elegís el contacto en WhatsApp"
-            />
-          </div>
-
-          {tooLong ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-              El mensaje es largo (más de {WHATSAPP_TEXT_SAFE_LIMIT} caracteres).
-              Podés acortarlo o copiarlo.
-              <div className="mt-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={copyMessage}
-                >
-                  {copied ? "Copiado" : "Copiar mensaje"}
-                </Button>
+                <BudgetQuoteSheet
+                  data={sheet}
+                  logoSrc="/brand/logo-mark.png"
+                />
               </div>
             </div>
-          ) : null}
+          </div>
+
+          <div
+            aria-hidden
+            className="pointer-events-none fixed top-0 left-[-10000px] opacity-0"
+          >
+            <div ref={exportRef}>
+              <BudgetQuoteSheet data={sheet} logoSrc="/brand/logo-mark.png" />
+            </div>
+          </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            {canUseWebShare() ? (
-              <Button type="button" variant="secondary" onClick={shareViaSystem}>
-                Más opciones
-              </Button>
-            ) : null}
-            <Button type="button" onClick={send} disabled={!message.trim()}>
-              Enviar por WhatsApp
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={openWhatsAppOnly}
+              disabled={!phone.trim()}
+            >
+              Abrir WhatsApp Business
             </Button>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cerrar
+            <Button type="button" onClick={shareImage} disabled={busy}>
+              <ImageIcon className="h-4 w-4" />
+              {busy ? "Generando…" : "Compartir JPG"}
             </Button>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -236,7 +229,7 @@ export function ShareBudgetDialog({
       open={open}
       onClose={onClose}
       title="Compartir presupuesto"
-      description="Se registra la apertura de WhatsApp, no la confirmación de envío."
+      description="JPG profesional con logo Miranda Hogar para enviarle al cliente."
     >
       {open ? (
         <ShareBudgetDialogBody
@@ -244,6 +237,13 @@ export function ShareBudgetDialog({
           budgetId={budgetId}
           onClose={onClose}
         />
+      ) : null}
+      {open ? (
+        <div className="mt-3 flex justify-end">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cerrar
+          </Button>
+        </div>
       ) : null}
     </Modal>
   );
