@@ -2,13 +2,22 @@ import { z } from "zod";
 
 import { normalizePhoneToWhatsApp } from "@/lib/whatsapp";
 
-export type VirginLandConnection = "con_conexion" | "sin_conexion";
+export type EffluentScope = "solo_inodoros" | "todos_los_efluentes";
+export type HousingConnection = "con_conexion" | "sin_conexion";
+/** Alias histórico: la conexión ahora corresponde a la vivienda. */
+export type VirginLandConnection = HousingConnection;
 
-export const virginLandConnectionLabels: Record<VirginLandConnection, string> =
-  {
-    con_conexion: "Con conexión",
-    sin_conexion: "Sin conexión",
-  };
+export const effluentScopeLabels: Record<EffluentScope, string> = {
+  solo_inodoros: "Solo inodoros",
+  todos_los_efluentes: "Todos los efluentes",
+};
+
+export const housingConnectionLabels: Record<HousingConnection, string> = {
+  con_conexion: "Con conexión",
+  sin_conexion: "Sin conexión",
+};
+
+export const virginLandConnectionLabels = housingConnectionLabels;
 
 const phoneSchema = z
   .string()
@@ -18,150 +27,137 @@ const phoneSchema = z
     message: "Teléfono inválido. Usá un número argentino con código de área.",
   });
 
-const baseSurveyFields = {
+const surveyFields = {
   client_name: z.string().trim().min(2, "Ingresá el nombre del cliente."),
   client_phone: phoneSchema,
-  client_zone: z.string().trim().min(1, "Ingresá la zona."),
+  client_zone: z.string().trim().min(1, "Ingresá la localidad."),
   people_count: z.coerce
     .number({ error: "Ingresá la cantidad de personas." })
     .int("La cantidad de personas debe ser un entero.")
     .positive("La cantidad de personas debe ser al menos 1."),
-};
-
-const virginYesSchema = z.object({
-  ...baseSurveyFields,
-  is_virgin_land: z.literal(true),
-  virgin_land_connection: z.enum(["con_conexion", "sin_conexion"], {
-    error: "Elegí si el terreno es con o sin conexión.",
+  effluent_scope: z.enum(["solo_inodoros", "todos_los_efluentes"], {
+    error: "Elegí si es solo para inodoros o para todos los efluentes.",
   }),
-  has_cesspool: z.null(),
-});
-
-const virginNoSchema = z.object({
-  ...baseSurveyFields,
-  is_virgin_land: z.literal(false),
-  virgin_land_connection: z.null(),
+  is_virgin_land: z.boolean({
+    error: "Indicá si es terreno virgen.",
+  }),
   has_cesspool: z.boolean({
     error: "Indicá si actualmente tiene pozo ciego.",
   }),
-});
+};
 
-export const clientSurveySchema = z.discriminatedUnion("is_virgin_land", [
-  virginYesSchema,
-  virginNoSchema,
-]);
+export const clientSurveySchema = z
+  .object({
+    ...surveyFields,
+    has_housing: z.boolean({
+      error: "Indicá si tiene vivienda.",
+    }),
+    housing_connection: z.enum(["con_conexion", "sin_conexion"]).nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.has_housing && value.housing_connection == null) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Elegí si la vivienda es con conexión o sin conexión.",
+        path: ["housing_connection"],
+      });
+    }
+  });
 
 export type ClientSurveyInput = z.infer<typeof clientSurveySchema>;
 
-/** Parsea valores crudos de formulario (strings / "true"/"false") al shape del survey. */
-export function coerceSurveyFormValues(raw: {
+export type SurveyFormRaw = {
   client_name: unknown;
   client_phone: unknown;
   client_zone: unknown;
   people_count: unknown;
+  effluent_scope: unknown;
   is_virgin_land: unknown;
-  virgin_land_connection: unknown;
+  has_housing: unknown;
+  housing_connection: unknown;
   has_cesspool: unknown;
-}): unknown {
-  const virginRaw = raw.is_virgin_land;
-  let isVirgin: boolean | undefined;
-  if (virginRaw === true || virginRaw === "true" || virginRaw === "si") {
-    isVirgin = true;
-  } else if (
-    virginRaw === false ||
-    virginRaw === "false" ||
-    virginRaw === "no"
-  ) {
-    isVirgin = false;
-  }
+};
 
-  if (isVirgin === true) {
-    const connection =
-      raw.virgin_land_connection === "con_conexion" ||
-      raw.virgin_land_connection === "sin_conexion"
-        ? raw.virgin_land_connection
-        : undefined;
-    return {
-      client_name: raw.client_name,
-      client_phone: raw.client_phone,
-      client_zone: raw.client_zone,
-      people_count: raw.people_count,
-      is_virgin_land: true,
-      virgin_land_connection: connection,
-      has_cesspool: null,
-    };
+function parseYesNo(value: unknown): boolean | undefined {
+  if (value === true || value === "true" || value === "si" || value === "sí") {
+    return true;
   }
+  if (value === false || value === "false" || value === "no") {
+    return false;
+  }
+  return undefined;
+}
 
-  if (isVirgin === false) {
-    let cesspool: boolean | undefined;
-    if (
-      raw.has_cesspool === true ||
-      raw.has_cesspool === "true" ||
-      raw.has_cesspool === "si"
-    ) {
-      cesspool = true;
-    } else if (
-      raw.has_cesspool === false ||
-      raw.has_cesspool === "false" ||
-      raw.has_cesspool === "no"
-    ) {
-      cesspool = false;
-    }
-    return {
-      client_name: raw.client_name,
-      client_phone: raw.client_phone,
-      client_zone: raw.client_zone,
-      people_count: raw.people_count,
-      is_virgin_land: false,
-      virgin_land_connection: null,
-      has_cesspool: cesspool,
-    };
-  }
+function parseConnection(value: unknown): HousingConnection | undefined {
+  if (value === "con_conexion" || value === "sin_conexion") return value;
+  return undefined;
+}
+
+function parseEffluent(value: unknown): EffluentScope | undefined {
+  if (value === "solo_inodoros" || value === "todos_los_efluentes") return value;
+  return undefined;
+}
+
+/** Parsea valores crudos de formulario (strings / "true"/"false") al shape del relevamiento. */
+export function coerceSurveyFormValues(raw: SurveyFormRaw): unknown {
+  const hasHousing = parseYesNo(raw.has_housing);
+  const connection = parseConnection(raw.housing_connection);
 
   return {
     client_name: raw.client_name,
     client_phone: raw.client_phone,
     client_zone: raw.client_zone,
     people_count: raw.people_count,
-    is_virgin_land: virginRaw,
-    virgin_land_connection: raw.virgin_land_connection,
-    has_cesspool: raw.has_cesspool,
+    effluent_scope: parseEffluent(raw.effluent_scope),
+    is_virgin_land: parseYesNo(raw.is_virgin_land),
+    has_cesspool: parseYesNo(raw.has_cesspool),
+    has_housing: hasHousing,
+    housing_connection: hasHousing === true ? (connection ?? null) : null,
   };
 }
 
-export function parseClientSurvey(raw: {
-  client_name: unknown;
-  client_phone: unknown;
-  client_zone: unknown;
-  people_count: unknown;
-  is_virgin_land: unknown;
-  virgin_land_connection: unknown;
-  has_cesspool: unknown;
-}) {
+export function parseClientSurvey(raw: SurveyFormRaw) {
   return clientSurveySchema.safeParse(coerceSurveyFormValues(raw));
+}
+
+export function formatYesNo(value: boolean | null | undefined): string | null {
+  if (value === true) return "Sí";
+  if (value === false) return "No";
+  return null;
 }
 
 export function formatVirginLandLabel(
   isVirgin: boolean | null | undefined,
 ): string | null {
-  if (isVirgin === true) return "Sí";
-  if (isVirgin === false) return "No";
+  return formatYesNo(isVirgin);
+}
+
+export function formatConnectionLabel(
+  value: string | null | undefined,
+): string | null {
+  if (value === "con_conexion" || value === "sin_conexion") {
+    return housingConnectionLabels[value];
+  }
   return null;
 }
 
 export function formatVirginConnectionLabel(
   value: string | null | undefined,
 ): string | null {
-  if (value === "con_conexion" || value === "sin_conexion") {
-    return virginLandConnectionLabels[value];
-  }
-  return null;
+  return formatConnectionLabel(value);
 }
 
 export function formatCesspoolLabel(
   value: boolean | null | undefined,
 ): string | null {
-  if (value === true) return "Sí";
-  if (value === false) return "No";
+  return formatYesNo(value);
+}
+
+export function formatEffluentScopeLabel(
+  value: string | null | undefined,
+): string | null {
+  if (value === "solo_inodoros" || value === "todos_los_efluentes") {
+    return effluentScopeLabels[value];
+  }
   return null;
 }

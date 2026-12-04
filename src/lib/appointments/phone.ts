@@ -11,6 +11,9 @@ type BudgetSurveyJoin = {
   is_virgin_land: boolean | null;
   virgin_land_connection: VirginLandConnection | null;
   has_cesspool: boolean | null;
+  effluent_scope: AppointmentWithClientPhone["effluent_scope"];
+  has_housing: boolean | null;
+  housing_connection: VirginLandConnection | null;
 };
 
 type AppointmentJoin = Appointment & {
@@ -46,11 +49,14 @@ export function withClientPhone(
     is_virgin_land: budget?.is_virgin_land ?? null,
     virgin_land_connection: budget?.virgin_land_connection ?? null,
     has_cesspool: budget?.has_cesspool ?? null,
+    effluent_scope: budget?.effluent_scope ?? null,
+    has_housing: budget?.has_housing ?? null,
+    housing_connection: budget?.housing_connection ?? null,
   };
 }
 
 export const BUDGET_SURVEY_SELECT =
-  "client_phone, client_zone, people_count, is_virgin_land, virgin_land_connection, has_cesspool";
+  "client_phone, client_zone, people_count, is_virgin_land, virgin_land_connection, has_cesspool, effluent_scope, has_housing, housing_connection";
 
 export function appointmentKindLabel(kind: "entrevista" | "instalacion"): string {
   return kind === "entrevista" ? "Entrevista" : "Instalación";

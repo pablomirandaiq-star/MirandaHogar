@@ -22,33 +22,33 @@ const itemSchema = z.object({
 });
 
 const budgetCoreSchema = z.object({
-  title: z.string().trim().min(2, "Ingresá un título."),
-  description: z.string().trim().optional(),
-  client_email: z.preprocess(
-    (value) =>
-      value === "" || value === undefined || value === null ? undefined : value,
-    z.string().trim().email("Email inválido.").optional(),
-  ),
-  client_address: z.string().trim().optional(),
-  client_cross_streets: z.string().trim().optional(),
-  client_maps_url: z.preprocess(
-    (value) =>
-      value === "" || value === undefined || value === null
-        ? undefined
-        : String(value).trim(),
-    z.string().url("Link de Google Maps inválido.").optional(),
-  ),
   notes: z.string().trim().optional(),
   discount: z.coerce.number().min(0).default(0),
-  valid_until: z.string().optional(),
+  additional_cost: z.coerce.number().min(0).default(0),
+  additional_cost_notes: z.string().trim().optional(),
   status: z.enum([
     "borrador",
     "pendiente",
+    "entrevista",
     "rechazado",
     "cancelado",
   ] as const),
-  items: z.array(itemSchema).min(1, "Agregá al menos un ítem."),
+  items: z.array(itemSchema).min(1, "Agregá al menos un producto."),
 });
+
+function budgetSaveError(message: string | undefined, fallback: string) {
+  const text = message ?? fallback;
+  if (
+    text.includes("schema cache") ||
+    text.includes("effluent_scope") ||
+    text.includes("has_housing") ||
+    text.includes("housing_connection") ||
+    text.includes("additional_cost")
+  ) {
+    return "Falta aplicar la planilla nueva. Ejecutá supabase/APPLY_BUDGET_QUOTE_SHEET.sql en el SQL Editor.";
+  }
+  return text;
+}
 
 function parseBudgetForm(formData: FormData) {
   const rawItems = formData.get("items_json");
@@ -62,8 +62,10 @@ function parseBudgetForm(formData: FormData) {
     client_phone: formData.get("client_phone"),
     client_zone: formData.get("client_zone"),
     people_count: formData.get("people_count"),
+    effluent_scope: formData.get("effluent_scope"),
     is_virgin_land: formData.get("is_virgin_land"),
-    virgin_land_connection: formData.get("virgin_land_connection"),
+    has_housing: formData.get("has_housing"),
+    housing_connection: formData.get("housing_connection"),
     has_cesspool: formData.get("has_cesspool"),
   });
 
@@ -75,15 +77,10 @@ function parseBudgetForm(formData: FormData) {
   }
 
   const core = budgetCoreSchema.safeParse({
-    title: formData.get("title"),
-    description: formData.get("description") || undefined,
-    client_email: formData.get("client_email") || undefined,
-    client_address: formData.get("client_address") || undefined,
-    client_cross_streets: formData.get("client_cross_streets") || undefined,
-    client_maps_url: formData.get("client_maps_url") || undefined,
     notes: formData.get("notes") || undefined,
     discount: formData.get("discount") || 0,
-    valid_until: formData.get("valid_until") || undefined,
+    additional_cost: formData.get("additional_cost") || 0,
+    additional_cost_notes: formData.get("additional_cost_notes") || undefined,
     status: formData.get("status") || "pendiente",
     items,
   });
@@ -122,29 +119,30 @@ export async function createBudgetAction(
     .from("budgets")
     .insert({
       seller_id: session.id,
-      title: payload.title,
-      description: payload.description || null,
+      title: payload.client_name,
       client_name: payload.client_name,
       client_phone: payload.client_phone,
-      client_email: payload.client_email || null,
-      client_address: payload.client_address || null,
-      client_cross_streets: payload.client_cross_streets || null,
-      client_maps_url: payload.client_maps_url || null,
       client_zone: payload.client_zone,
       people_count: payload.people_count,
+      effluent_scope: payload.effluent_scope,
       is_virgin_land: payload.is_virgin_land,
-      virgin_land_connection: payload.virgin_land_connection,
+      virgin_land_connection: null,
+      has_housing: payload.has_housing,
+      housing_connection: payload.housing_connection,
       has_cesspool: payload.has_cesspool,
       notes: payload.notes || null,
       discount: payload.discount,
-      valid_until: payload.valid_until || null,
+      additional_cost: payload.additional_cost,
+      additional_cost_notes: payload.additional_cost_notes || null,
       status: payload.status,
     })
     .select("id")
     .single();
 
   if (error || !budget) {
-    return fail(error?.message ?? "No se pudo crear el presupuesto.");
+    return fail(
+      budgetSaveError(error?.message, "No se pudo crear el presupuesto."),
+    );
   }
 
   const { error: itemsError } = await supabase.from("budget_items").insert(
@@ -201,28 +199,27 @@ export async function updateBudgetAction(
   const { error } = await supabase
     .from("budgets")
     .update({
-      title: payload.title,
-      description: payload.description || null,
+      title: payload.client_name,
       client_name: payload.client_name,
       client_phone: payload.client_phone,
-      client_email: payload.client_email || null,
-      client_address: payload.client_address || null,
-      client_cross_streets: payload.client_cross_streets || null,
-      client_maps_url: payload.client_maps_url || null,
       client_zone: payload.client_zone,
       people_count: payload.people_count,
+      effluent_scope: payload.effluent_scope,
       is_virgin_land: payload.is_virgin_land,
-      virgin_land_connection: payload.virgin_land_connection,
+      virgin_land_connection: null,
+      has_housing: payload.has_housing,
+      housing_connection: payload.housing_connection,
       has_cesspool: payload.has_cesspool,
       notes: payload.notes || null,
       discount: payload.discount,
-      valid_until: payload.valid_until || null,
+      additional_cost: payload.additional_cost,
+      additional_cost_notes: payload.additional_cost_notes || null,
       status: payload.status,
     })
     .eq("id", budgetId);
 
   if (error) {
-    return fail(error.message);
+    return fail(budgetSaveError(error.message, "No se pudo guardar el presupuesto."));
   }
 
   await supabase.from("budget_items").delete().eq("budget_id", budgetId);

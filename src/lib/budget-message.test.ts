@@ -29,7 +29,7 @@ describe("buildBudgetWhatsAppMessage", () => {
 
     expect(message).toContain("*Miranda Hogar* - Presupuesto P-0001");
     expect(message).toContain("Cliente: Juan Pérez");
-    expect(message).toContain("Zona: Pilar");
+    expect(message).toContain("Localidad: Pilar");
     expect(message).toContain("Personas: 4");
     expect(message).toContain("Producto A");
     expect(message).toContain("*TOTAL:");
@@ -54,8 +54,37 @@ describe("buildBudgetWhatsAppMessage", () => {
       seller_name: "Ana",
       items: [{ description: "X", quantity: 1, unit_price: 1000 }],
     });
-    expect(message).not.toContain("Zona:");
+    expect(message).not.toContain("Localidad:");
     expect(message).not.toContain("Personas:");
+  });
+
+  it("suma descuento y adicionales sin datos internos del terreno", () => {
+    const message = buildBudgetWhatsAppMessage({
+      number: 3,
+      client_name: "Luis",
+      client_zone: "Tigre",
+      people_count: 3,
+      effluent_scope: "solo_inodoros",
+      created_at: "2024-06-15T15:00:00.000Z",
+      valid_until: null,
+      discount: 500,
+      additional_cost: 2000,
+      additional_cost_notes: "Viaje",
+      total: 2500,
+      notes: "Coordinar horario",
+      status: "pendiente",
+      seller_name: "Ana",
+      items: [{ description: "Equipo", quantity: 1, unit_price: 1000 }],
+    });
+
+    expect(message).toContain("Alcance: Solo inodoros");
+    expect(message).toContain("Descuento:");
+    expect(message).toContain("Adicionales:");
+    expect(message).toContain("Viaje");
+    expect(message).toContain("Observaciones:");
+    expect(message.toLowerCase()).not.toContain("pozo");
+    expect(message.toLowerCase()).not.toContain("virgen");
+    expect(message.toLowerCase()).not.toContain("margen");
   });
 });
 

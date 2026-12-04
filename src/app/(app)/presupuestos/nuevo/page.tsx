@@ -19,8 +19,8 @@ export default async function NuevoPresupuestoPage() {
           Nuevo presupuesto
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Completá los datos del cliente y los ítems. Podés elegir productos
-          del catálogo o cargar un ítem libre.
+          Completá el relevamiento, los productos y los importes para pasar el
+          presupuesto.
         </p>
       </div>
       <BudgetForm

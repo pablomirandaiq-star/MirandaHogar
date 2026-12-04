@@ -50,7 +50,7 @@ export default async function EditarPresupuestoPage({
         <h1 className="text-2xl font-semibold tracking-tight">
           Editar presupuesto
         </h1>
-        <p className="mt-1 text-sm text-muted">{budget.title}</p>
+        <p className="mt-1 text-sm text-muted">{budget.client_name}</p>
       </div>
       <BudgetForm
         action={action}

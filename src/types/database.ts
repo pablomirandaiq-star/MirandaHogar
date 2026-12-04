@@ -18,6 +18,7 @@ export type AppointmentStatus = "agendada" | "completada" | "cancelada";
 export type AppointmentKind = "entrevista" | "instalacion";
 export type ShareChannel = "whatsapp" | "whatsapp_business" | "otro";
 export type VirginLandConnection = "con_conexion" | "sin_conexion";
+export type EffluentScope = "solo_inodoros" | "todos_los_efluentes";
 
 export type Database = {
   public: {
@@ -68,6 +69,11 @@ export type Database = {
           is_virgin_land: boolean | null;
           virgin_land_connection: VirginLandConnection | null;
           has_cesspool: boolean | null;
+          effluent_scope: EffluentScope | null;
+          has_housing: boolean | null;
+          housing_connection: VirginLandConnection | null;
+          additional_cost: number;
+          additional_cost_notes: string | null;
           title: string;
           description: string | null;
           status: BudgetStatus;
@@ -94,6 +100,11 @@ export type Database = {
           is_virgin_land?: boolean | null;
           virgin_land_connection?: VirginLandConnection | null;
           has_cesspool?: boolean | null;
+          effluent_scope?: EffluentScope | null;
+          has_housing?: boolean | null;
+          housing_connection?: VirginLandConnection | null;
+          additional_cost?: number;
+          additional_cost_notes?: string | null;
           title: string;
           description?: string | null;
           status?: BudgetStatus;
@@ -120,6 +131,11 @@ export type Database = {
           is_virgin_land?: boolean | null;
           virgin_land_connection?: VirginLandConnection | null;
           has_cesspool?: boolean | null;
+          effluent_scope?: EffluentScope | null;
+          has_housing?: boolean | null;
+          housing_connection?: VirginLandConnection | null;
+          additional_cost?: number;
+          additional_cost_notes?: string | null;
           title?: string;
           description?: string | null;
           status?: BudgetStatus;
@@ -499,5 +515,8 @@ export type AppointmentWithClientPhone = Appointment & {
   is_virgin_land: boolean | null;
   virgin_land_connection: VirginLandConnection | null;
   has_cesspool: boolean | null;
+  effluent_scope: EffluentScope | null;
+  has_housing: boolean | null;
+  housing_connection: VirginLandConnection | null;
 };
 
